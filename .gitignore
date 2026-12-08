@@ -14,3 +14,6 @@ apps/web/dist
 **/dist
 packages/workbench/public/plugins
 apps/cli/agent-instructions.md
+playwright-report/
+test-results/
+docs/backend-api/
