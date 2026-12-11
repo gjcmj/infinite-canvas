@@ -80,6 +80,7 @@
 - 测试用凭证与键值只在测试脚本与本地会话注入，不进入仓库、不写入业务代码
 - **凭证与运行方式（跨对话必需）**：`CLOUD_SSO_TK` 由本地 `.env.e2e`（已被 `.gitignore` 的 `.env*` 规则忽略）提供，`playwright.config.ts` 启动时自动加载。因此**任何对话直接执行 `pnpm test:e2e` 即可完成真实联调，不得向用户索取凭证**，也不得把凭证写入仓库、业务代码或测试源文件
 - **跨对话事实清单**：同源联调环境（`packages/workbench/vite.e2e.ts`）、HTTPS 自签、`/drama_forge` 代理、浏览器级 DNS 覆盖、测试基线 `group_id=3`/`project_id=61` 均已在仓库中，新对话不需要也不应重新搭一遍
+- **COS 预签名地址的 CORS（已实测）**：白名单不含端口。生产页面 `https://ucgc.le.com`（无端口）可正常跨域读取；测试页 `:3001` 会被浏览器按 CORS 拒绝（带端口的 Origin 不返回 `Access-Control-Allow-Origin`）。测试中由 Playwright 拦截后向真实 COS 取响应再回填，**仅用于绕过端口差异**：不得改业务代码、不得做反向代理（`jsonUrl` 是绝对地址且把 Host 签进预签名），也不得通过覆盖随机源伪造画布标识——标识一律经 URL 参数 `canvasId` 传入
 
 ## 四、外部依赖与约定
 
