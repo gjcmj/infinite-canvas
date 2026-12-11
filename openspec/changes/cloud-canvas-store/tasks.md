@@ -36,7 +36,7 @@
 - [x] 5.2 运行 `openspec validate cloud-canvas-store --strict`（验证：输出 valid）
 - [x] 5.3 更新 `CHANGELOG.md` 的 Unreleased，并按 AGENTS.md 检查 `apps/docs/content/docs/progress/todo.mdx` 与 `pending-test.mdx` 是否需要同步（验证：变更记录存在且无待办遗漏）
 - [x] 5.4 按阶段提交 Git（只 `git add` 本 change 涉及文件，不使用 `-a`；不混入无关文件；不修改主对话维护的状态表与待决事项）（验证：`git status` 干净且提交内容只含本 change 文件）
-- [ ] 5.5 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况与未完成/未验证事项，然后停在本 change 交棒（不执行 verify / archive / 状态表更新）（验证：交付说明包含上述内容）
+- [x] 5.5 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况与未完成/未验证事项，然后停在本 change 交棒（不执行 verify / archive / 状态表更新）（验证：交付说明包含上述内容）
 
 ## Workflow follow-up
 
