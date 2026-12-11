@@ -22,7 +22,7 @@
 
 ## 4. e2e 用例与清理
 
-- [x] 4.1 扩展 Playwright 云端分组匹配新增的 `cloud-canvas-store.spec.ts`，继续保留本地组 `smoke.spec.ts` 显式关闭云端（验证：`pnpm test:e2e` 同时运行两组，本地组不发起云端请求）
+- [x] 4.1 扩展 Playwright 云端分组匹配新增的 `cloud-canvas-store.spec.ts`，继续保留本地组 `smoke.spec.ts` 显式关闭云端；云端页面以生产 Origin `https://ucgc.le.com` 通过本机 8899 CONNECT 代理打开（不占特权 443），COS 跨域由浏览器完成（验证：`pnpm test:e2e` 同时运行两组，本地组不发起云端请求；云端用例不使用响应代取）
 - [x] 4.2 真实写用例：新建画布 → 创建文本节点 → 等待已保存 → 地址栏出现带 `e2e-` 前缀的 `canvasId` → 列表出现该记录 → 读取 `jsonUrl` 校验节点落盘 → 刷新保持（验证：用例通过并在输出打印实际 canvasId；页面初始化脚本只覆写测试会话的随机源，不改产品生成规则）
 - [x] 4.3 真实写用例：API 预置 `e2e-save-<ts>` 画布，UI 打开后修改标题与节点并保存，校验同一记录更新、列表不新增记录（验证：用例通过）
 - [x] 4.4 真实写用例：2 秒内连续修改两次，统计 `POST /canvases` 次数为一次，最终内容为最后一次修改（验证：用例通过）
@@ -32,7 +32,7 @@
 
 ## 5. 交付与收尾
 
-- [x] 5.1 直接运行 `pnpm test:e2e`（`playwright.config.ts` 自动加载本地 `.env.e2e`），保留原始输出并记录使用真实链路的用例；未执行的真实写用例不得写作「已验证」（验证：命令输出与报告保存）
+- [x] 5.1 直接运行 `pnpm test:e2e`（`playwright.config.ts` 自动加载本地 `.env.e2e`），保留原始输出并记录使用真实链路的用例；未执行的真实写用例不得写作「已验证」（验证：命令输出与报告保存；测试结束核对 8899 与 3001 均已释放）
 - [x] 5.2 运行 `openspec validate cloud-canvas-store --strict`（验证：输出 valid）
 - [x] 5.3 更新 `CHANGELOG.md` 的 Unreleased，并按 AGENTS.md 检查 `apps/docs/content/docs/progress/todo.mdx` 与 `pending-test.mdx` 是否需要同步（验证：变更记录存在且无待办遗漏）
 - [x] 5.4 按阶段提交 Git（只 `git add` 本 change 涉及文件，不使用 `-a`；不混入无关文件；不修改主对话维护的状态表与待决事项）（验证：`git status` 干净且提交内容只含本 change 文件）
