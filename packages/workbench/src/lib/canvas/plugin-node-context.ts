@@ -17,6 +17,7 @@ export function buildNodeContext(host: CanvasPluginHost, node: CanvasNodeData, t
         images: context.images,
         media: context.media,
         node: readonlySnapshot(node), theme: readonlySnapshot(theme), scale, isSelected,
+        readOnly: host.canvas.readOnly,
         isGenerating: host.isGenerating(node.id),
         expanded: host.isExpanded(node.id),
         setExpanded: (expanded) => { canvas.signal.throwIfAborted(); host.setExpanded(node.id, expanded); },

@@ -38,6 +38,7 @@ type CanvasNodePromptPanelProps = {
 
 export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: CanvasNodePromptPanelProps) {
     const { node, isGenerating: isRunning } = ctx;
+    const readOnly = ctx.readOnly;
     const nodes = ctx.getNodes();
     const connectedNodes = ctx.getUpstream();
     const mentionReferences = buildNodeMentionReferences(node, nodes, ctx.getConnections(), ctx.scope);
@@ -55,14 +56,16 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
     const [expanded, setExpanded] = useState(false);
     const report = (error: unknown) => { if (!ctx.scope.signal.aborted) void toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error); };
     const onConfigChange = (nodeId: string, patch: Partial<CanvasNodeData["metadata"]>) => {
+        if (readOnly) return;
         const current = ctx.getNode(nodeId);
         if (!current) return;
         const next = applyNodeConfigPatch(structuredClone(current) as CanvasNodeData, patch);
         const size = next.width !== current.width || next.height !== current.height ? { width: next.width, height: next.height, position: next.position } : undefined;
         void ctx.commands.execute(canvasApply, { ops: [{ type: "update_node", id: nodeId, metadata: patch, patch: size }] }, { scope: ctx.scope }).catch(report);
     };
-    const onStartReferenceSelection = (nodeId: string) => { void hostActions.nodeSelectReferences({ nodeId }, ctx.scope.signal).catch(report); };
+    const onStartReferenceSelection = (nodeId: string) => { if (!readOnly) void hostActions.nodeSelectReferences({ nodeId }, ctx.scope.signal).catch(report); };
     const onDisconnectReference = (fromNodeId: string, toNodeId: string) => {
+        if (readOnly) return;
         const ids = ctx.getConnections().filter((edge) => edge.fromNodeId === fromNodeId && edge.toNodeId === toNodeId).map((edge) => edge.id);
         void ctx.commands.execute(canvasApply, { ops: [{ type: "delete_connections", ids }] }, { scope: ctx.scope }).catch(report);
     };
@@ -74,11 +77,13 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
     }, [node.id]);
 
     const updatePrompt = (value: string) => {
+        if (readOnly) return;
         setPrompt(value);
         onConfigChange(node.id, { composerContent: value });
     };
 
     const submit = () => {
+        if (readOnly) return;
         const text = prompt;
         if ((!text && !canUseReferences) || isRunning) return;
         void ctx.commands.execute(nodeGenerate, { nodeId: node.id, mode, prompt: text }, { scope: ctx.scope }).catch((error) => {
@@ -101,15 +106,16 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
             onPointerDown={(event) => event.stopPropagation()}
             onWheel={(event) => event.stopPropagation()}
         >
-            <CanvasNodeReferenceBar nodeId={node.id} scope={ctx.scope} nodes={nodes} connectedNodes={connectedNodes} onDisconnect={onDisconnectReference} onStartSelection={onStartReferenceSelection} />
+            <CanvasNodeReferenceBar nodeId={node.id} scope={ctx.scope} nodes={nodes} connectedNodes={connectedNodes} onDisconnect={onDisconnectReference} onStartSelection={onStartReferenceSelection} readOnly={readOnly} />
             <CanvasPromptChipInput
                 value={prompt}
                 references={mentionReferences}
                 onChange={updatePrompt}
-                onSubmit={submit}
+                onSubmit={readOnly ? undefined : submit}
+                readOnly={readOnly}
                 className="thin-scrollbar h-40 w-full cursor-text resize-none rounded-xl px-3 py-2 text-sm leading-5 outline-none"
                 style={{ background: "transparent", color: theme.node.text }}
-                placeholder={promptPlaceholder}
+                placeholder={readOnly ? "只读查看" : promptPlaceholder}
             />
 
             <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
@@ -117,6 +123,7 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
                     <Tooltip><TooltipTrigger asChild>
                         <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" style={{ color: theme.node.text }} onClick={openExpandedEditor} aria-label="放大编辑"><Maximize2 className="size-3.5" /></Button>
                     </TooltipTrigger><TooltipContent>放大编辑</TooltipContent></Tooltip>
+                    <div className={`flex min-w-0 items-center gap-2 ${readOnly ? "pointer-events-none opacity-60" : ""}`}>
                     <CanvasPromptLibrary onSelect={updatePrompt} />
                     {mode === "image" ? (
                         <>
@@ -147,8 +154,9 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
                             <CanvasTextSettingsPopover config={config} count={node.metadata?.textCount || 1} onConfigChange={(_, value) => onConfigChange(node.id, { reasoningEffort: value })} onCountChange={(textCount) => onConfigChange(node.id, { textCount })} />
                         </>
                     )}
+                    </div>
                 </div>
-                <Button
+                {!readOnly && <Button
                     type="button" variant={isRunning ? "destructive" : "default"}
                     className="h-10 min-w-16 shrink-0 rounded-full px-3"
                     disabled={!isRunning && !prompt && !canUseReferences}
@@ -166,18 +174,19 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
                             <ArrowUp className="size-4" />
                         )}
                     </span>
-                </Button>
+                </Button>}
             </div>
             <CanvasDialog title="编辑提示词" open={expanded} width={760} onClose={() => setExpanded(false)}>
                 <div data-canvas-no-zoom className="pt-2" onWheelCapture={(event) => event.stopPropagation()}>
-                    <CanvasNodeReferenceBar nodeId={node.id} scope={ctx.scope} nodes={nodes} connectedNodes={connectedNodes} onDisconnect={onDisconnectReference} onStartSelection={(nodeId) => { setExpanded(false); onStartReferenceSelection?.(nodeId); }} />
+                    <CanvasNodeReferenceBar nodeId={node.id} scope={ctx.scope} nodes={nodes} connectedNodes={connectedNodes} onDisconnect={onDisconnectReference} onStartSelection={(nodeId) => { if (readOnly) return; setExpanded(false); onStartReferenceSelection?.(nodeId); }} readOnly={readOnly} />
                     <CanvasPromptChipInput
                         value={prompt}
                         references={mentionReferences}
                         onChange={updatePrompt}
+                        readOnly={readOnly}
                         className="thin-scrollbar h-[52dvh] min-h-80 w-full cursor-text overflow-y-auto rounded-xl border p-4 text-[15px] leading-6 outline-none"
                         style={{ background: "transparent", borderColor: theme.toolbar.border, color: theme.node.text }}
-                        placeholder={promptPlaceholder}
+                        placeholder={readOnly ? "只读查看" : promptPlaceholder}
                     />
                 </div>
             </CanvasDialog>

@@ -150,6 +150,8 @@ export type PluginModels = CapabilityHandle<ModelsCapability>;
 export type CanvasNodeContext = {
     /** 绑定当前节点视图的插件能力与作品数据。 */
     readonly plugin: PluginContext;
+    /** 只读查看：面板与内容只能展示，不应再发起写操作。 */
+    readonly readOnly: boolean;
     readonly scope: ScopeBinding;
     commands: PluginCommands;
     images: PluginContext["images"];

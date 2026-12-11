@@ -29,6 +29,7 @@ import { CanvasSidePanel } from "@workbench/components/canvas/canvas-side-panel"
 import { CanvasHoverPreview } from "@workbench/components/canvas/canvas-hover-preview";
 import { CanvasChrome } from "@workbench/components/canvas/canvas-chrome";
 import { useCanvasStore, type CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
+import { isCloudCanvasReadOnly } from "@workbench/services/cloud/session";
 import { useCanvasProjectActions } from "@workbench/hooks/use-canvas-project-actions";
 import { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { canvasApply, canvasUndo, canvasRedo, canvasSelect, canvasViewport, canvasFocusNode, canvasDeleteNodes, canvasGroupNodes, canvasUngroupNodes, commands, nodePreviewImage, canvasImportMedia, canvasInsertAsset } from "@infinite-canvas/plugin-sdk/builtin";
@@ -101,6 +102,7 @@ export default function CanvasPage() {
     const deletionStatus = useCanvasStore((state) => state.projectDeletions[projectId]);
     const exists = useCanvasStore((state) => state.projects.some((project) => project.id === projectId));
     const { deleteProjects } = useCanvasProjectActions(`canvas-deletion:${projectId}`);
+    const readOnly = isCloudCanvasReadOnly();
     const [opened, setOpened] = useState<{ project: CanvasProject; session: CanvasSession; reloadVersion: number } | null>(null);
     useEffect(() => {
         if (!hydrated || deletionStatus) return;
@@ -109,13 +111,13 @@ export default function CanvasPage() {
         const nodes = resetInterruptedGeneration(project.nodes, projectId, Boolean(models.tasks));
         const restored = { ...project, nodes };
         if (nodes.some((node, i) => node !== project.nodes[i])) useCanvasStore.getState().updateProject(projectId, { nodes });
-        const session = new CanvasSession({ project: restored, store: useCanvasStore.getState() });
+        const session = new CanvasSession({ project: restored, store: useCanvasStore.getState(), readOnly });
         const unsubscribe = useCanvasStore.subscribe((state) => {
             if (state.projectDeletions[projectId]) void session.close().catch((error) => console.error("画布退出保存失败", error));
         });
         setOpened({ project: restored, session, reloadVersion });
         return () => { unsubscribe(); void session.close().catch((error) => console.error("画布退出保存失败", error)); };
-    }, [deletionStatus, exists, hydrated, navigate, projectId, reloadVersion]);
+    }, [deletionStatus, exists, hydrated, navigate, projectId, readOnly, reloadVersion]);
     if (deletionStatus) return (
         <main className="flex h-full flex-col items-center justify-center gap-4 bg-background text-foreground">
             <p role="status">{deletionStatus === "pending" ? "正在删除画布…" : "画布尚未删除完成，请重试。"}</p>
@@ -126,10 +128,10 @@ export default function CanvasPage() {
         </main>
     );
     if (!exists || !opened || opened.project.id !== projectId || opened.reloadVersion !== reloadVersion || opened.session.signal.aborted) return <CanvasRefreshShell />;
-    return <InfiniteCanvasPage key={`${projectId}:${reloadVersion}`} project={opened.project} session={opened.session} />;
+    return <InfiniteCanvasPage key={`${projectId}:${reloadVersion}`} project={opened.project} session={opened.session} readOnly={readOnly} />;
 }
 
-function InfiniteCanvasPage({ project, session }: { project: CanvasProject; session: CanvasSession }) {
+function InfiniteCanvasPage({ project, session, readOnly }: { project: CanvasProject; session: CanvasSession; readOnly: boolean }) {
     const commandOptions = useMemo(() => ({ session, scope: Object.freeze({ ...workspaceBinding, kind: "project" as const, projectId: session.projectId, signal: session.signal }), source: { kind: "ui" as const } }), [session]);
     const commitCanvas = useCallback((ops: CanvasDocumentOp[], nodeIds?: string[]) => {
         const pending = executeCommand(canvasApply, { ops, ...(nodeIds ? { selection: { nodeIds, connectionId: null } } : {}) }, commandOptions);
@@ -710,6 +712,12 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
     const handleNodeMouseDown = useCallback((event: ReactMouseEvent, nodeId: string) => {
         event.stopPropagation();
+        if (readOnly) {
+            pendingSelectionRef.current = null;
+            const clicked = nodesRef.current.find((node) => node.id === nodeId);
+            if (clicked && clicked.type !== CanvasNodeType.Group) setDialogNodeId(nodeId);
+            return;
+        }
         // Capture already selected the node; this only starts dragging, with a fallback selection if capture did not run.
         const currentNodes = nodesRef.current;
         const nextSelected = pendingSelectionRef.current ?? selectNodeByEvent(event, nodeId).nextSelected;
@@ -735,7 +743,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
         previewRef.current = session.beginPreview();
         nodeDraggingRef.current = true;
         setIsNodeDragging(true);
-    }, []);
+    }, [readOnly, setDialogNodeId]);
 
     const finishNodeDrag = useCallback((clientX?: number, clientY?: number) => {
         if (rafRef.current) {
@@ -929,6 +937,9 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
             if (isModifierShortcut && key === "c" && window.getSelection()?.toString()) return;
 
+            // 只读查看只保留复制、全选与退出，撤销/重做/分组/粘贴/删除都不执行。
+            if (readOnly && !(event.key === "Escape" || isModifierShortcut && !event.altKey && (key === "c" || key === "a"))) return;
+
             if (isModifierShortcut && !event.altKey && key === "z") {
                 event.preventDefault();
                 if (event.shiftKey) redoCanvas();
@@ -1003,18 +1014,19 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [commandOptions, copySelectedNodes, nodeInfo, pasteClipboard, redoCanvas, selectedConnectionId, session, setConnecting, undoCanvas]);
+    }, [commandOptions, copySelectedNodes, nodeInfo, pasteClipboard, readOnly, redoCanvas, selectedConnectionId, session, setConnecting, undoCanvas]);
 
     const handleConnectStart = useCallback(
         (event: ReactMouseEvent, nodeId: string, handleType: "source" | "target") => {
             event.stopPropagation();
+            if (readOnly) return;
             setMouseWorld(screenToCanvas(event.clientX, event.clientY));
             setConnecting({ nodeId, handleType });
             connectionTargetNodeIdRef.current = null;
             setConnectionTargetNodeId(null);
             setSelectedConnectionId(null);
         },
-        [screenToCanvas, setConnecting],
+        [readOnly, screenToCanvas, setConnecting],
     );
 
     const handleNodeResize = useCallback((nodeId: string, width: number, height: number, position?: Position) => {
@@ -1034,16 +1046,19 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
     }, []);
 
     const handleNodeTitleChange = useCallback((nodeId: string, title: string) => {
+        if (readOnly) return;
         setNodes((prev) => prev.map((node) => (node.id === nodeId ? { ...node, title } : node)));
-    }, []);
+    }, [readOnly]);
 
     const handleNodePromptChange = useCallback((nodeId: string, prompt: string) => {
+        if (readOnly) return;
         setNodes((prev) => prev.map((node) => (node.id === nodeId ? { ...node, metadata: { ...node.metadata, prompt } } : node)));
-    }, []);
+    }, [readOnly]);
 
     const handleDrop = useCallback(
         (event: ReactDragEvent<HTMLDivElement>) => {
             event.preventDefault();
+            if (readOnly) return;
             const files = Array.from(event.dataTransfer.files).filter(
                 (item) => item.type.startsWith("image/") || item.type.startsWith("video/") || isAudioFile(item),
             );
@@ -1057,7 +1072,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                 if (!commandOptions.scope.signal.aborted) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error);
             });
         },
-        [commandOptions, screenToCanvas],
+        [commandOptions, readOnly, screenToCanvas],
     );
 
     const preventCanvasContextMenu = useCallback((event: ReactMouseEvent) => {
@@ -1082,18 +1097,20 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
         setHoveredNodeId((current) => (current === nodeId ? null : current));
     }, []);
     const handleNodeContextMenu = useCallback((event: ReactMouseEvent, nodeId: string) => {
+        if (readOnly) return;
         event.preventDefault();
         event.stopPropagation();
         setSelectedNodeIds((current) => (current.has(nodeId) ? current : new Set([nodeId])));
         setSelectedConnectionId(null);
         setContextMenu({ type: "node", x: event.clientX, y: event.clientY, nodeId });
-    }, []);
+    }, [readOnly]);
 
     return (
         <main className="isolate flex h-full min-h-0 overflow-hidden" style={{ background: theme.canvas.background, color: theme.node.text }}>
             {view ? <CanvasSidePanel view={view} /> : null}
             <section className="relative min-w-0 flex-1 overflow-hidden">
                 {view ? <CanvasChrome session={session} view={view} /> : null}
+                {readOnly ? <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-[95] -translate-x-1/2 rounded-full border px-4 py-1.5 text-xs font-medium shadow-sm backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.muted }}>他人画布，仅可查看</div> : null}
 
                 <InfiniteCanvas
                     containerRef={containerRef}
@@ -1109,7 +1126,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                     }}
                     onCanvasDeselect={referencePickerNodeId ? undefined : deselectCanvas}
                     onCanvasDoubleClick={(event) => {
-                        if (referencePickerNodeId) return;
+                        if (referencePickerNodeId || readOnly) return;
                         setContextMenu(null);
                         setNodeCreatePosition(screenToCanvas(event.clientX, event.clientY));
                     }}
@@ -1130,6 +1147,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                                     setContextMenu(null);
                                 }}
                                 onContextMenu={(event) => {
+                                    if (readOnly) return;
                                     setSelectedConnectionId(connection.id);
                                     setSelectedNodeIds(new Set());
                                     setContextMenu({ type: "connection", x: event.clientX, y: event.clientY, connectionId: connection.id });
@@ -1152,6 +1170,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                             referenceSelectionState={!referenceConnectedNodeIds ? undefined : node.id === referencePickerNodeId ? "target" : referenceConnectedNodeIds.has(node.id) || !isCanvasReferenceNode(node, nodes) ? "disabled" : "available"}
                             showPanel={!fullscreenNode && !isNodeResizing && dialogNodeId === node.id && !selectionBox && !getNodeDefinition(node.type)?.hidePanel}
                             isGroupDropTarget={dropTargetGroupId === node.id}
+                            readOnly={readOnly}
                             pluginHost={pluginHost}
                             registryVersion={nodeRegistryVersion}
                             renderPanel={dialogNodeId === node.id ? renderPluginPanel : undefined}
@@ -1182,8 +1201,8 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                             <rect width="100%" height="100%" fill={theme.canvas.selectionFill} stroke={theme.canvas.selectionStroke} strokeOpacity={0.55} strokeWidth={1 / viewport.k} strokeDasharray={`${6 / viewport.k} ${4 / viewport.k}`} />
                         </svg>
                     ) : null}
-                    {pendingConnectionCreate ? <ConnectionCreateMenu pending={pendingConnectionCreate} scale={viewport.k} onClose={cancelPendingConnectionCreate} /> : null}
-                    {nodeCreatePosition ? (
+                    {!readOnly && pendingConnectionCreate ? <ConnectionCreateMenu pending={pendingConnectionCreate} scale={viewport.k} onClose={cancelPendingConnectionCreate} /> : null}
+                    {!readOnly && nodeCreatePosition ? (
                         <NodeCreateMenu
                             position={nodeCreatePosition}
                             scale={viewport.k}
@@ -1196,15 +1215,15 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
                 <CanvasHoverPreview node={hoverNodeId ? nodeById.get(hoverNodeId) ?? null : null} size={size} />
 
-                <CanvasNodeHoverToolbar
+                {!readOnly && <CanvasNodeHoverToolbar
                     node={isNodeDragging || isNodeResizing || nodeImageSettingsOpen || Boolean(referencePickerNodeId) || expandedBatchNodeIds.has(toolbarNode?.id || "") ? null : toolbarNode}
                     viewport={viewport}
                     extraTools={toolbarNode ? buildNodeToolbarItems(toolbarNode) : undefined}
                     onKeep={keepNodeToolbar}
                     onLeave={hideNodeToolbar}
-                />
+                />}
 
-                {hasMultipleSelectedNodes && !selectionBox ? (
+                {!readOnly && hasMultipleSelectedNodes && !selectionBox ? (
                     <CanvasSelectionToolbar
                         nodes={selectedNodes}
                         viewport={viewport}
@@ -1214,11 +1233,11 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
                 {fullscreenNode && renderPluginPanel(fullscreenNode)}
                 <PluginPanels />
-                {view ? <CanvasToolbar session={session} view={view} /> : null}
+                {!readOnly && view ? <CanvasToolbar session={session} view={view} /> : null}
 
                 {isMiniMapOpen ? <Minimap nodes={nodes} viewport={viewport} viewportSize={size} onViewportChange={setViewport} /> : null}
 
-                {contextMenu ? (
+                {!readOnly && contextMenu ? (
                     <CanvasNodeContextMenu
                         menu={contextMenu}
                         onClose={() => setContextMenu(null)}

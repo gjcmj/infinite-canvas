@@ -32,6 +32,8 @@ export type CanvasSessionEvents = {
 export interface CanvasSession {
     readonly projectId: string;
     readonly signal: AbortSignal;
+    /** 只读查看：允许选中与视口变化，阻断文档修改。 */
+    readonly readOnly: boolean;
     getSnapshot(): CanvasSnapshot;
     subscribe(listener: () => void): () => void;
     on<K extends keyof CanvasSessionEvents>(event: K, handler: (payload: CanvasSessionEvents[K]) => void | Promise<void>): () => void;
