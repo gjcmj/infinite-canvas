@@ -194,6 +194,7 @@ test("新建画布保存后刷新仍回到同一画布", async ({ page, context 
         await waitSaveResponse(page, () => createTextNode(page, 1));
         canvasId = new URL(page.url()).searchParams.get("canvasId") ?? "";
         expect(canvasId.startsWith("e2e-"), `新建画布未生成 e2e- 前缀：${canvasId}`).toBeTruthy();
+        console.log(`[cloud-canvas-store] canvasId=${canvasId}`);
         const item = await canvasItem(context, canvasId);
         expect(item, `项目 61 中找不到新建画布 ${canvasId}`).not.toBeNull();
         fileIds = [item?.jsonFileId];
