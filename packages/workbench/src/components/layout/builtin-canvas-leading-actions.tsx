@@ -7,6 +7,7 @@ import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
 import { CanvasMenuContent } from "@workbench/components/canvas/canvas-menu-content";
 import { useCanvasProjectActions } from "@workbench/hooks/use-canvas-project-actions";
+import { isCloudCanvasReadOnly } from "@workbench/services/cloud/session";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
@@ -82,6 +83,7 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
     const projectId = canvasScope.projectId!;
     const project = useCanvasStore((state) => state.projects.find((item) => item.id === projectId));
     const saveStatus = useCanvasStore((state) => state.saveStatus[projectId]);
+    const readOnly = isCloudCanvasReadOnly();
     const { scope, renameProject } = useCanvasProjectActions(`canvas-title:${projectId}`, ctx.signal);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const titleRef = useRef<HTMLDivElement>(null);
@@ -112,6 +114,8 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
     return <div ref={titleRef} className="flex min-w-0 items-center gap-2">
         {editing ? <input
             autoFocus
+            maxLength={255}
+            aria-label="画布名称"
             value={draft}
             onChange={(event) => {
                 if (ctx.signal.aborted) return;
@@ -130,15 +134,15 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
             type="button"
             className="max-w-[280px] truncate border-b border-dashed border-transparent text-left text-lg font-semibold tracking-normal transition hover:border-current"
             onDoubleClick={() => {
-                if (ctx.signal.aborted) return;
+                if (ctx.signal.aborted || readOnly) return;
                 edit.current = { title: project.title, pending: false };
                 setDraft(project.title);
                 setEditing(true);
             }}
-            title="双击修改画布名称"
+            title={readOnly ? "他人画布，仅可查看" : "双击修改画布名称"}
         >
             {project.title || "未命名画布"}
         </button>}
-        {saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{{ saved: "已保存", pending: "待保存", saving: "保存中", error: "未保存" }[saveStatus]}</span> : null}
+        {readOnly ? <span role="status" className="shrink-0 text-xs opacity-60">仅可查看</span> : saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{{ saved: "已保存", pending: "待保存", saving: "保存中", error: "未保存" }[saveStatus]}</span> : null}
     </div>;
 }

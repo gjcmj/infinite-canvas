@@ -18,6 +18,7 @@ export type CanvasProject = CanvasDocument & {
 };
 export type CanvasDeletedProject = { id: string; deletedAt: string };
 type SaveStatus = "saved" | "pending" | "saving" | "error";
+export type CanvasSavePolicy = { delay: number; maxWait?: number };
 export type CanvasSaveCommit = { sessionId: string; revision: number; source: CanvasChangeSource };
 export type CanvasSaveReceipt = { projectId: string; revision: number; snapshot: CanvasDocument | null; commit?: CanvasSaveCommit } & ({ status: "saved" } | { status: "failed"; code: StorageError["code"] });
 export type CanvasStore = {
@@ -27,6 +28,7 @@ export type CanvasStore = {
     deletedProjects: CanvasDeletedProject[];
     projectDeletions: Record<string, "pending" | "error">;
     saveStatus: Record<string, SaveStatus>;
+    saveFailures: Record<string, StorageError["code"]>;
     reloads: Record<string, number>;
     load: () => Promise<void>;
     flush: (id?: string) => Promise<void>;
@@ -60,8 +62,9 @@ function changeTombstone(markers: CanvasDeletedProject[], id: string, next?: Can
     return current.deletedAt === next.deletedAt ? markers : markers.map((item) => item.id === id ? next : item);
 }
 
-export function createCanvasStore(projects: StorageAdapter["projects"], preferences: StorageCollection) {
+export function createCanvasStore(projects: StorageAdapter["projects"], preferences: StorageCollection, savePolicy: CanvasSavePolicy = { delay: 400 }) {
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const firstDirtyAt = new Map<string, number>();
     const dirty = new Map<string, ProjectWrite>();
     const pending = new Map<string, { snapshot: ProjectWrite; promise: Promise<void> }>();
     const pendingPreferences = new Map<string, { value: PreferenceValue; promise: Promise<void> }>();
@@ -114,7 +117,11 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
         else commits.delete(id);
         dirty.set(id, { project: value, revision, commit: accepted, deletedAt });
         clearTimeout(timers.get(id));
-        timers.set(id, setTimeout(() => { void flushAccepted(id, false).catch(() => undefined); }, 400));
+        const now = Date.now();
+        if (!firstDirtyAt.has(id)) firstDirtyAt.set(id, now);
+        // 持续编辑不重置上限：空闲计时与最长等待取较短者，保证拖拽等长操作也会落一次保存。
+        const delay = savePolicy.maxWait === undefined ? savePolicy.delay : Math.min(savePolicy.delay, Math.max(0, firstDirtyAt.get(id)! + savePolicy.maxWait - now));
+        timers.set(id, setTimeout(() => { void flushAccepted(id, false).catch(() => undefined); }, delay));
         if (notifyStatus) refreshStatus(id);
     }
     function flushProject(id: string, snapshot: ProjectWrite) {
@@ -151,11 +158,26 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 if (dirty.get(id) === snapshot) {
                     dirty.delete(id);
                     failed.delete(id);
+                    firstDirtyAt.delete(id);
+                } else if (dirty.has(id)) {
+                    // 本次保存完成后才开始的编辑属于新一轮，重新计算最长等待。
+                    firstDirtyAt.set(id, Date.now());
                 }
+                store.setState((state) => {
+                    if (!(id in state.saveFailures)) return state;
+                    const next = { ...state.saveFailures };
+                    delete next[id];
+                    return { saveFailures: next };
+                });
                 notify({ projectId: id, revision: snapshot.revision, snapshot: document, commit: snapshot.commit, status: "saved" });
             } catch (error) {
-                if (dirty.get(id) === snapshot) failed.set(id, snapshot);
+                if (dirty.get(id) === snapshot) {
+                    failed.set(id, snapshot);
+                    // 失败后重新开始计时，避免下一次编辑立即再撞一次同一错误。
+                    firstDirtyAt.set(id, Date.now());
+                }
                 const failure = error instanceof StorageError ? error : new StorageError("STORAGE_UNAVAILABLE");
+                store.setState((state) => ({ saveFailures: { ...state.saveFailures, [id]: failure.code } }));
                 notify({ projectId: id, revision: snapshot.revision, snapshot: document, commit: snapshot.commit, status: "failed", code: failure.code });
                 throw error instanceof PluginError ? error : failure;
             } finally {
@@ -314,6 +336,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
     }
     function showStoredProject(id: string, document: CanvasDocument | null, restored: CanvasProject | null, marker?: CanvasDeletedProject, finishDeletion = false) {
         commits.delete(id);
+        firstDirtyAt.delete(id);
         saved.set(id, JSON.stringify(document));
         store.setState((state) => ({
             projects: restored ? [restored, ...state.projects.filter((project) => project.id !== id)] : state.projects.filter((project) => project.id !== id),
@@ -321,6 +344,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 : restored && marker ? { ...state.projectDeletions, [id]: "error" as const } : state.projectDeletions,
             deletedProjects: changeTombstone(state.deletedProjects, id, marker),
             reloads: { ...state.reloads, [id]: (state.reloads[id] ?? 0) + 1 },
+            saveFailures: Object.fromEntries(Object.entries(state.saveFailures).filter(([key]) => key !== id)),
         }));
         refreshStatus(id);
     }
@@ -331,7 +355,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
         catch { store.setState({ loadError: "暂时无法读取其他页面的修改，请稍后重试。" }); }
     }
     const store = create<CanvasStore>((set, get) => ({
-        hydrated: false, loadError: "", projects: [], deletedProjects: [], projectDeletions: {}, saveStatus: {}, reloads: {},
+        hydrated: false, loadError: "", projects: [], deletedProjects: [], projectDeletions: {}, saveStatus: {}, saveFailures: {}, reloads: {},
         load() {
             if (loading) return loading;
             const read = ++sequence;
@@ -349,6 +373,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 const visible = state.projects.filter((project) => keep(project.id));
                 const projectDeletions = { ...state.projectDeletions };
                 const saveStatus = Object.fromEntries(Object.entries(state.saveStatus).filter(([id]) => keep(id)));
+                const saveFailures = Object.fromEntries(Object.entries(state.saveFailures).filter(([id]) => keep(id)));
                 const loadedIds = new Set<string>();
                 restored.forEach((result, index) => {
                     const { id } = documents[index];
@@ -361,7 +386,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 });
                 for (const project of state.projects) if (!keep(project.id) && !loadedIds.has(project.id)) saved.set(project.id, "null");
                 for (const document of documents) if (loadedIds.has(document.id)) saved.set(document.id, JSON.stringify(document));
-                set({ projects: visible.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), deletedProjects, projectDeletions, saveStatus, hydrated: true, loadError: "" });
+                set({ projects: visible.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), deletedProjects, projectDeletions, saveStatus, saveFailures, hydrated: true, loadError: "" });
             })().catch(() => {
                 set({ loadError: "画布暂时无法读取，请确认保存位置可用后重试。" });
             }).finally(() => { loading = undefined; });
@@ -402,6 +427,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 latest.set(id, ++sequence);
                 clearTimeout(timers.get(id));
                 timers.delete(id);
+                firstDirtyAt.delete(id);
             }
             if (targets.length) set({ projectDeletions: { ...state.projectDeletions, ...Object.fromEntries(targets.map((id) => [id, "pending" as const])) } });
             targets.forEach(refreshStatus);
@@ -534,4 +560,4 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
     return store;
 }
 
-export const useCanvasStore = createCanvasStore(storage.projects, storage.preferences);
+export const useCanvasStore = createCanvasStore(storage.projects, storage.preferences, storage.kind === "cloud" ? { delay: 2000, maxWait: 15000 } : undefined);

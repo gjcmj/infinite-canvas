@@ -1,5 +1,5 @@
 /** 启动时解析出的云端会话上下文，供路由与页面读取。 */
-export type CloudSession = { groupId: number; projectId: number; canvasId: string | null };
+export type CloudSession = { groupId: number; projectId: number; canvasId: string | null; isOwner: boolean };
 
 let current: CloudSession | null = null;
 
@@ -9,4 +9,20 @@ export function setCloudSession(session: CloudSession) {
 
 export function getCloudSession(): CloudSession | null {
     return current;
+}
+
+/** 非创建者只能查看；本地模式没有云端会话，不进入只读。 */
+export function isCloudCanvasReadOnly() {
+    return current !== null && !current.isOwner;
+}
+
+/** 首次保存成功后接住生成的画布标识，并把地址栏补成可直接刷新回同一画布。 */
+export function adoptCloudCanvasId(canvasId: string) {
+    if (!current) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get("canvasId") !== canvasId) {
+        url.searchParams.set("canvasId", canvasId);
+        history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+    current = { ...current, canvasId };
 }

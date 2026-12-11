@@ -37,8 +37,8 @@ function blankDocument(projectId: number): CanvasDocument {
     return { schemaVersion: 1, id: String(projectId), title: "无限画布", nodes: [], connections: [], createdAt: now, updatedAt: now };
 }
 
-export async function loadCloudCanvas(session: CloudSession): Promise<{ canvasId: string; document: CanvasDocument }> {
-    if (!session.canvasId) return { canvasId: nanoid(), document: blankDocument(session.projectId) };
+export async function loadCloudCanvas(session: CloudSession): Promise<{ canvasId: string; document: CanvasDocument; isOwner: boolean }> {
+    if (!session.canvasId) return { canvasId: nanoid(), document: blankDocument(session.projectId), isOwner: true };
     const item = await findCanvas({ ...session, canvasId: session.canvasId });
     if (!item) throw new CloudEntryError("CANVAS_NOT_FOUND");
     if (!item.jsonUrl) throw new CloudEntryError("CANVAS_UNREADABLE");
@@ -47,5 +47,5 @@ export async function loadCloudCanvas(session: CloudSession): Promise<{ canvasId
     const raw = await response.json().catch(() => null);
     const parsed = canvasDocumentSchema.safeParse(raw);
     if (!parsed.success) throw new CloudEntryError("CANVAS_UNREADABLE");
-    return { canvasId: session.canvasId, document: { ...parsed.data, id: String(session.projectId) } };
+    return { canvasId: session.canvasId, document: { ...parsed.data, id: String(session.projectId) }, isOwner: item.isOwner === true };
 }

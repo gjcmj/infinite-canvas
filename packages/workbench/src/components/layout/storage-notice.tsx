@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useMatch, useNavigate } from "react-router-dom";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { getStorageError, subscribeStorageError } from "@workbench/services/storage/status";
+import { storage } from "@workbench/services/storage/runtime";
 import { channelWrites } from "@workbench/stores/use-config-store";
 import { workspaceConfigWrites } from "@workbench/stores/use-workspace-config-store";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
@@ -20,6 +21,7 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
     const error = useSyncExternalStore(subscribeStorageError, getStorageError);
     const loadError = useCanvasStore((state) => state.loadError);
     const statuses = useCanvasStore((state) => state.saveStatus);
+    const saveFailures = useCanvasStore((state) => state.saveFailures);
     const deletions = useCanvasStore((state) => state.projectDeletions);
     const [dismissedNotice, setDismissedNotice] = useState("");
     useEffect(() => {
@@ -46,12 +48,17 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
     const deletion = projectId ? deletions[projectId] : undefined;
     const deletionIssue = deletion === "error";
     const projectIssue = !deletion && status === "error";
+    const isCloud = storage.kind === "cloud";
+    const failureCode = projectId ? saveFailures[projectId] : undefined;
+    const retryable = !isCloud || !failureCode || failureCode === "CLOUD_UNAVAILABLE";
     const noticeKey = deletion ? deletionIssue ? `${projectId}:delete:error` : "" : projectIssue ? `${projectId}:${status}` : loadError || error?.code || "";
     const open = Boolean(noticeKey) && dismissedNotice !== noticeKey;
     const { scope, copyProject, deleteProjects, creating } = useCanvasProjectActions(`storage-notice:${projectId ?? ""}:${noticeKey}:${open}`);
     useEffect(() => setDismissedNotice(""), [noticeKey]);
     const title = deletionIssue ? "画布尚未删除完成" : projectIssue ? "画布尚未保存" : "暂时无法读取或保存";
-    const message = deletionIssue ? "画布尚未删除完成，请确认保存位置可用后重试删除。" : projectIssue ? "画布尚未保存，请确认保存位置可用后重试。" : loadError || error?.message;
+    const message = deletionIssue ? "画布尚未删除完成，请确认保存位置可用后重试删除。"
+        : projectIssue ? isCloud ? cloudSaveFailureText(failureCode) : "画布尚未保存，请确认保存位置可用后重试。"
+        : loadError || error?.message;
     return <>
         {children(open || ownsFocus)}
         <Dialog.Root open={open} onOpenChange={(next) => { if (!next) setDismissedNotice(noticeKey); }}>
@@ -87,15 +94,15 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
                         <Dialog.Close asChild><Button type="button" size="sm" variant="outline">稍后处理</Button></Dialog.Close>
                         {projectId && deletionIssue && <Button type="button" size="sm" variant="destructive" onClick={() => void deleteProjects([projectId])}>重试删除</Button>}
                         {projectId && projectIssue ? <>
-                            <Button type="button" size="sm" variant="outline" onClick={() => void useCanvasStore.getState().flush(projectId).catch(() => undefined)}>重试保存</Button>
-                            <Button type="button" size="sm" variant="outline" disabled={creating} onClick={async () => {
+                            {retryable && <Button type="button" size="sm" variant="outline" onClick={() => void useCanvasStore.getState().flush(projectId).catch(() => undefined)}>重试保存</Button>}
+                            {!isCloud && <Button type="button" size="sm" variant="outline" disabled={creating} onClick={async () => {
                                 if (!scope || scope.signal.aborted) return;
                                 const id = await copyProject(projectId);
                                 if (id && !scope.signal.aborted) navigate(`/canvas/${id}`);
                             }}>
                                 {creating && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
                                 另存为新画布
-                            </Button>
+                            </Button>}
                         </> : null}
                         {!deletionIssue && <Button type="button" size="sm" variant="destructive" onClick={() => {
                             if (projectId && projectIssue) {
@@ -109,4 +116,12 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
             </Dialog.Portal>
         </Dialog.Root>
     </>;
+}
+
+/** 云端保存失败按原因给出可执行的下一步，不再复用本地存储的提示。 */
+function cloudSaveFailureText(code: string | undefined) {
+    if (code === "CLOUD_UNAUTHORIZED") return "账号未登录，正在返回登录页。";
+    if (code === "CLOUD_FORBIDDEN") return "当前账号没有该项目的权限，无法保存修改。";
+    if (code === "CLOUD_NOT_OWNER") return "只有画布创建者可以保存修改。";
+    return "云端保存失败，请检查网络后重试。";
 }
