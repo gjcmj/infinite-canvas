@@ -1,5 +1,15 @@
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+
+// 联调凭证只来自本地的 .env.e2e（已被 gitignore），任何对话直接跑 pnpm test:e2e 即可，无需索取。
+const envFile = fileURLToPath(new URL("./.env.e2e", import.meta.url));
+if (existsSync(envFile)) {
+    for (const line of readFileSync(envFile, "utf8").split("\n")) {
+        const matched = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+        if (matched && !process.env[matched[1]]) process.env[matched[1]] = matched[2].replace(/^["']|["']$/g, "");
+    }
+}
 
 /**
  * 两种运行环境分别启动：本地工作台与被裁成画布页的云端模式。
