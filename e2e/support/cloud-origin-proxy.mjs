@@ -12,6 +12,13 @@ const webPort = Number(process.env.CLOUD_E2E_WEB_PORT || 3001);
 const productionHost = "ucgc.le.com";
 const localHost = "127.0.0.1";
 
+// 记录所有连接，收到终止信号时一并销毁；否则隧道句柄会让进程挂住，测试结束后端口不释放。
+const sockets = new Set();
+function track(socket) {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+}
+
 const server = http.createServer((request, response) => {
     let target;
     try {
@@ -39,7 +46,9 @@ server.on("connect", (request, clientSocket, head) => {
     const port = Number(portText || 443);
     const upstreamHost = host === productionHost ? localHost : host;
     const upstreamPort = host === productionHost ? webPort : port;
+    track(clientSocket);
     const upstream = net.connect(upstreamPort, upstreamHost, () => {
+        track(upstream);
         clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
         if (head.length) upstream.write(head);
         upstream.pipe(clientSocket);
@@ -49,14 +58,18 @@ server.on("connect", (request, clientSocket, head) => {
     clientSocket.on("error", () => upstream.destroy());
 });
 
-server.listen(listenPort, "127.0.0.1", () => {
-    console.log(`[e2e] cloud origin proxy on ${listenPort}: ${productionHost}:443 -> ${localHost}:${webPort}`);
-});
+server.on("connection", track);
 
+// 隧道连接必须显式销毁，否则进程会挂着、端口不释放，测试收尾随之卡住。
 function shutdown() {
-    server.close();
+    for (const socket of sockets) socket.destroy();
     server.closeAllConnections?.();
-    setTimeout(() => process.exit(0), 200).unref();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1000).unref();
 }
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+
+server.listen(listenPort, "127.0.0.1", () => {
+    console.log(`[e2e] cloud origin proxy on ${listenPort}: ${productionHost}:443 -> ${localHost}:${webPort}`);
+});

@@ -53,7 +53,8 @@ export default defineConfig({
             timeout: 60_000,
         },
         {
-            command: "VITE_RUNTIME_MODE=local pnpm dev:web",
+            // 用 exec 直接起 vite：pnpm 作为中间层不透传 SIGTERM，会让测试收尾挂住、端口不释放。
+            command: "cd apps/web && VITE_RUNTIME_MODE=local exec ./node_modules/.bin/vite --host 0.0.0.0 --port 3000",
             url: "http://localhost:3000",
             reuseExistingServer: !process.env.CI,
             timeout: 120_000,
