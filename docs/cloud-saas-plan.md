@@ -22,8 +22,18 @@
 
 一次只做一个，前一个归档后再开下一个。
 
-### 1. `cloud-auth-identity`（进行中）
+| 序 | change | 状态 | 交付 |
+| --- | --- | --- | --- |
+| 1 | `cloud-auth-identity` | 已归档 | 云端入口、上下文、只读加载、可见范围 |
+| 2 | `cloud-canvas-store` | 待开始 | 画布保存、保存节奏、失败提示 |
+| 3 | `cloud-media-files` | 待开始 | 媒体上传、换链、本地缓存 |
+| 4 | `cloud-canvas-surface` | 待开始 | 画布内与配置面板裁剪 |
+| 5 | `cloud-model-gateway` | 待开始 | 网关渠道、模型清单、余额 |
+| 6 | `cloud-asset-library-scope` | 待开始 | 资产库按项目分组 |
 
+### 1. `cloud-auth-identity`（已归档）
+
+- 归档：`openspec/changes/archive/2026-12-11-cloud-auth-identity`（主 specs 已新增 `cloud-entry`）
 - 范围：云端模式默认识别、团队/项目/画布上下文来源、**打开已有画布的只读加载**、未登录跳转、可见页面范围
 - 不包含：画布保存与写入、媒体、界面裁剪、模型网关
 - 依赖：后端 `GET /projects`、`GET /projects/{id}`、`GET /canvas/health`、`GET /canvases`
@@ -87,4 +97,16 @@
 | 各 change 的 `specs/` | 对外可观察行为与场景 |
 | 各 change 的 `design.md` | 接口字段、技术决策、风险、联调方式 |
 | 各 change 的 `tasks.md` | 任务、验证方式、e2e 用例与命令 |
-| 本文 | 仅规划：拆分顺序与边界 |
+| 本文 | 仅规划：拆分顺序、边界与交接状态 |
+
+## 六、执行与交接约定
+
+- **主对话**：负责范围与顺序、跨 change 一致性检查、sync 与 archive、最终验收；不在主对话里写业务代码。
+- **每个 change 一个独立对话**：标题直接用 change 名，由用户手动创建。开场指令固定为：
+
+  `@docs/cloud-saas-plan.md 按第 N 个 change 执行（<name>），前置 change 已归档。`
+
+- **串行执行**：一次只做一个 change，禁止两个对话同时修改同一工作区。
+- **交棒条件**（缺一不可）：`openspec validate --strict` 通过、`tasks.md` 逐项勾选、**该 change 自己的真实联调用例通过**（不以 mock 替代）、提交 git、更新本文状态表。
+- **决策落盘**：对话里确定的范围、接口取舍与风险必须写进该 change 的 `proposal.md` / `spec.md` / `design.md`，不得只留在聊天记录，否则下一个对话无法复用。
+- **归档归属**：由主对话执行 `openspec archive`（合并 delta 进主 specs 并移入 `changes/archive`），归档后把本文状态改为「已归档」。
