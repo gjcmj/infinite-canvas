@@ -81,7 +81,7 @@
 - 测试用凭证与键值只在测试脚本与本地会话注入，不进入仓库、不写入业务代码
 - **凭证与运行方式（跨对话必需）**：`CLOUD_SSO_TK` 由本地 `.env.e2e`（已被 `.gitignore` 的 `.env*` 规则忽略）提供，`playwright.config.ts` 启动时自动加载。因此**任何对话直接执行 `pnpm test:e2e` 即可完成真实联调，不得向用户索取凭证**，也不得把凭证写入仓库、业务代码或测试源文件
 - **跨对话事实清单**：同源联调环境（`packages/workbench/vite.e2e.ts`）、HTTPS 自签、`/drama_forge` 代理、浏览器级 DNS 覆盖、测试基线 `group_id=3`/`project_id=61` 均已在仓库中，新对话不需要也不应重新搭一遍
-- **COS 预签名地址的 CORS（已实测）**：白名单不含端口。生产页面 `https://ucgc.le.com`（无端口）可正常跨域读取；带端口的 Origin 不返回 `Access-Control-Allow-Origin`，浏览器会拒绝。因此云端 e2e **不改写 Origin**：由本机 CONNECT 代理（`e2e/support/cloud-origin-proxy.mjs`）把浏览器到 `ucgc.le.com:443` 的连接转到本机 HTTPS 开发服务器，其它主机（含 COS）直连真实地址——页面 Origin 始终是生产值，CORS 校验与预签名都保持真实。禁止用改写 URL、代取响应等方式绕过 CORS，也不得占特权 443 端口或修改系统 hosts。
+- **COS 预签名地址的 CORS（已实测）**：白名单不含端口。生产页面 `https://ucgc.le.com`（无端口）可正常跨域读取；带端口的 Origin 不返回 `Access-Control-Allow-Origin`，浏览器会拒绝。因此云端 e2e **不改写 Origin**：由本机 CONNECT 代理（`e2e/support/cloud-origin-proxy.mjs`）把浏览器到 `ucgc.le.com:443` 的连接转到本机 HTTPS 开发服务器，其它主机（含 COS）直连真实地址——页面 Origin 始终是生产值，CORS 校验与预签名都保持真实。禁止用改写 URL、代取响应等方式绕过 CORS，也不得占特权 443 端口或修改系统 hosts。**媒体文件**（`POST /files/urls` 返回的预签名地址、浏览器直连 COS）同样走这套方案，不要另建代理或代取手段。
 
 ## 四、外部依赖与约定
 
@@ -126,6 +126,7 @@
 
 - **主对话 verify 清单**：核对 diff 未越界（未顺手改无关文件）；逐条对照 `spec.md` 的 requirement；独立重跑 `pnpm test:e2e`；写库 change 额外核对 `GET /canvases?project_id=61` 无残留测试数据；通过后 `archive` 并更新状态表。
 - **决策落盘**：对话里确定的范围、接口取舍与风险必须写进该 change 的 `proposal.md` / `spec.md` / `design.md`，不得只留在聊天记录，否则下一个对话无法复用。
+- **delta 规范**：**新增** capability 的 delta 以 `## Purpose` 开头（50 字符以上）；修改**已有** capability 时不要写 `## Purpose`，它会被忽略并产生归档 warning，直接写 `## ADDED Requirements` / `## MODIFIED Requirements`。
 - **归档归属**：由主对话执行 `openspec archive`（合并 delta 进主 specs 并移入 `changes/archive`），归档后把本文状态改为「已归档」。
 
 ## 七、写操作约束（云端阶段）
@@ -133,8 +134,9 @@
 从第 2 个 change 起会真实写生产后端，以下三条对所有写库 change 生效：
 
 1. **只允许写测试项目**：`group_id=3`、`project_id=61`；禁止创建或改动任何其它项目、团队与文件归属。
-2. **可识别前缀**：e2e 产生的 `canvasId` 统一加 `e2e-` 前缀（如 `e2e-save-<时间戳>`），便于事后核对与批量清理。
-3. **用例自清理**：每个写用例结束必须调用 `DELETE /canvases/{canvas_id}?project_id=61`（以及对应的 `DELETE /files/{id}`）把数据删掉；清理失败要在测试输出里显式报出，不得静默跳过。
+2. **可识别前缀**：e2e 产生的 `canvasId` 与上传文件名统一加 `e2e-` 前缀（如 `e2e-save-<时间戳>`），便于事后核对与批量清理。
+3. **媒体上传固定参数**：`POST /files/upload` 必须带 `cos_stored=1`（不传会落 `generate/` 并随 TTL 被清理）与 `group_id=3`（不传则文件无归属，组权限收口后会成为孤儿）；画布 JSON 由后端固定存 `generate_store/`。
+4. **用例自清理**：每个写用例结束必须调用 `DELETE /canvases/{canvas_id}?project_id=61`，并对应 `DELETE /files/{jsonFileId}` 以及上传的媒体文件（仅上传者本人可删）；清理失败要在测试输出里显式报出，不得静默跳过。
 
 补充说明：
 
