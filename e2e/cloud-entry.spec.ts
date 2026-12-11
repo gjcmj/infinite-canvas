@@ -44,9 +44,9 @@ test("缺少团队或项目信息时给出提示", async ({ page }) => {
 test("未登录时跳转登录页", async ({ page }) => {
     await withContext(page);
     await mockProjects(page, { code: 40101, message: "账号未登录", data: null });
-    await page.route("https://ucgc.le.com/**", (route) => route.fulfill({ status: 200, body: "login" }));
+    await page.route("https://ucgc.le.com/", (route) => route.fulfill({ status: 200, body: "login" }));
     await page.goto("/canvas?canvasId=c-1");
-    await page.waitForURL("https://ucgc.le.com/**", { timeout: 15_000 });
+    await page.waitForURL(/^https:\/\/ucgc\.le\.com\/?$/, { timeout: 15_000 });
 });
 
 test("项目类型不是画布项目时阻断进入", async ({ page }) => {

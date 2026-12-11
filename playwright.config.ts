@@ -16,7 +16,8 @@ if (existsSync(envFile)) {
  * 云端联调通过浏览器级 DNS 覆盖把 ucgc.le.com 指向本机，页面与接口同源，
  * 不修改系统 hosts，也不影响日常浏览。
  */
-const cloudOrigin = "https://ucgc.le.com:3001";
+const cloudOrigin = "https://ucgc.le.com";
+const cloudProxy = "http://127.0.0.1:8899";
 const backendTarget = process.env.CLOUD_BACKEND_TARGET || "https://ucgc.le.com";
 const webRoot = fileURLToPath(new URL("./apps/web", import.meta.url));
 
@@ -40,11 +41,17 @@ export default defineConfig({
                 ...devices["Desktop Chrome"],
                 baseURL: cloudOrigin,
                 ignoreHTTPSErrors: true,
-                launchOptions: { args: ["--host-resolver-rules=MAP ucgc.le.com 127.0.0.1"] },
+                proxy: { server: cloudProxy },
             },
         },
     ],
     webServer: [
+        {
+            command: "node e2e/support/cloud-origin-proxy.mjs",
+            port: 8899,
+            reuseExistingServer: false,
+            timeout: 60_000,
+        },
         {
             command: "VITE_RUNTIME_MODE=local pnpm dev:web",
             url: "http://localhost:3000",
@@ -52,9 +59,9 @@ export default defineConfig({
             timeout: 120_000,
         },
         {
-            command: `cd apps/web && E2E_WEB_ROOT=${webRoot} VITE_RUNTIME_MODE=cloud VITE_CLOUD_E2E_TARGET=${backendTarget} pnpm exec vite --config ../../packages/workbench/vite.e2e.ts --host 0.0.0.0 --port 3001 --strictPort`,
+            command: `cd apps/web && E2E_WEB_ROOT=${webRoot} VITE_RUNTIME_MODE=cloud VITE_CLOUD_E2E_TARGET=${backendTarget} exec ./node_modules/.bin/vite --config ../../packages/workbench/vite.e2e.ts --host 0.0.0.0 --port 3001 --strictPort`,
             port: 3001,
-            reuseExistingServer: !process.env.CI,
+            reuseExistingServer: false,
             timeout: 120_000,
         },
     ],

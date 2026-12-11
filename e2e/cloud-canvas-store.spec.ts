@@ -21,20 +21,6 @@ async function useCloudLogin(context: BrowserContext) {
     await context.addCookies([{ name: "sso_tk", value: token!, domain: "ucgc.le.com", path: "/", secure: true, sameSite: "Lax" }]);
 }
 
-/**
- * 测试页面以 https://ucgc.le.com:3001 暴露，COS 只允许不带端口的生产 Origin，浏览器直连会被 CORS 拦截。
- * 这里用 Playwright 代取真实响应并补上测试 Origin 的 CORS 头，数据仍来自真实 COS，不使用 mock。
- */
-async function allowCosCors(page: Page) {
-    await page.route("https://*.myqcloud.com/**", async (route) => {
-        const response = await route.fetch();
-        await route.fulfill({
-            response,
-            headers: { ...response.headers(), "access-control-allow-origin": "https://ucgc.le.com:3001", "access-control-expose-headers": "ETag,Content-Length,x-cos-request-id" },
-        });
-    });
-}
-
 async function withContext(page: Page, canvasId?: string) {
     await page.addInitScript(
         ([groupId, projectId]) => {
@@ -184,7 +170,6 @@ async function routeList(route: Route, canvasId: string, title: string, isOwner:
 
 test("新建画布保存后刷新仍回到同一画布", async ({ page, context }) => {
     await useCloudLogin(context);
-    await allowCosCors(page);
     await useE2eIds(page, String(Date.now()));
     let canvasId = "";
     let fileIds: (number | undefined)[] = [];
@@ -210,7 +195,6 @@ test("新建画布保存后刷新仍回到同一画布", async ({ page, context 
 
 test("已有画布保存更新同一条记录", async ({ page, context }) => {
     await useCloudLogin(context);
-    await allowCosCors(page);
     const canvasId = `e2e-save-${Date.now()}`;
     const seed = await seedCanvas(context, canvasId, "e2e-save-已存在");
     let latestFileId: number | undefined;
@@ -236,7 +220,6 @@ test("已有画布保存更新同一条记录", async ({ page, context }) => {
 
 test("连续编辑合并为一次上传", async ({ page, context }) => {
     await useCloudLogin(context);
-    await allowCosCors(page);
     const canvasId = `e2e-save-${Date.now()}`;
     const seed = await seedCanvas(context, canvasId, "e2e-save-节奏");
     const posts: string[] = [];
@@ -264,7 +247,6 @@ test("连续编辑合并为一次上传", async ({ page, context }) => {
 
 test("页面隐藏时立即触发保存", async ({ page, context }) => {
     await useCloudLogin(context);
-    await allowCosCors(page);
     const canvasId = `e2e-save-${Date.now()}`;
     const seed = await seedCanvas(context, canvasId, "e2e-save-页面隐藏");
     let latestFileId: number | undefined;
@@ -290,7 +272,6 @@ test("页面隐藏时立即触发保存", async ({ page, context }) => {
 
 test("持续编辑时最长 15 秒保底保存一次", async ({ page, context }) => {
     await useCloudLogin(context);
-    await allowCosCors(page);
     const canvasId = `e2e-save-${Date.now()}`;
     const seed = await seedCanvas(context, canvasId, "e2e-save-长时间编辑");
     const savedFileIds = new Set<number>();
@@ -326,11 +307,9 @@ test("持续编辑时最长 15 秒保底保存一次", async ({ page, context })
 
 test("多窗口保存以最后一次成功写入为准", async ({ page, context }) => {
     await useCloudLogin(context);
-    await allowCosCors(page);
     const canvasId = `e2e-save-${Date.now()}`;
     const seed = await seedCanvas(context, canvasId, "e2e-save-窗口初始");
     const second = await context.newPage();
-    await allowCosCors(second);
     let latestFileId: number | undefined;
     let firstWindowFileId: number | undefined;
     try {
@@ -393,11 +372,11 @@ test.describe("保存失败提示", () => {
             canvasId: "e2e-mock-unauthorized", title: "未登录", isOwner: true,
             post: (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 40101, message: "账号未登录", data: null }) }),
         });
-        await page.route("https://ucgc.le.com/**", (route) => route.fulfill({ status: 200, body: "login" }));
+        await page.route("https://ucgc.le.com/", (route) => route.fulfill({ status: 200, body: "login" }));
         await page.goto(await withContext(page, "e2e-mock-unauthorized"));
         await waitForCanvasPage(page);
         await createTextNode(page, 1);
-        await page.waitForURL("https://ucgc.le.com/**", { timeout: 20_000 });
+        await page.waitForURL(/^https:\/\/ucgc\.le\.com\/?$/, { timeout: 20_000 });
     });
 });
 
