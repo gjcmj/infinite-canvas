@@ -107,7 +107,20 @@
   `@docs/cloud-saas-plan.md 按第 N 个 change 执行（<name>），前置 change 已归档。`
 
 - **串行执行**：一次只做一个 change，禁止两个对话同时修改同一工作区。
-- **交棒条件**（缺一不可）：`openspec validate --strict` 通过、`tasks.md` 逐项勾选、**该 change 自己的真实联调用例通过**（不以 mock 替代）、提交 git、更新本文状态表。
+- **交棒条件（6 项，缺一不可）**：
+
+  1. propose 产物齐全，且 `openspec validate <change> --strict` 通过
+  2. 用户审阅通过；要改就在这一步走 update-change，不带着改往下做
+  3. 代码实现完成，`tasks.md` 的实现与用例条目逐项勾选
+  4. 该 change 自己的真实联调用例通过（`pnpm test:e2e` 实跑，含真实后端用例；写库按第七节清理）
+  5. 已提交 git，按阶段独立提交
+  6. 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况，以及**明确列出未完成或未验证的事项**
+
+- **change 对话不做**（留给主对话）：verify、`openspec archive`、更新本文状态表、跨 change 一致性检查。verify 由主对话独立重跑测试并逐条对照规格，不采信 change 对话的自测结论。
+
+- **必须停下回报的三种情况**：范围需要变更；需要后端确认的接口变更；真实联调失败且原因不明（不得为了通过而放宽断言或改测试数据）。
+
+- **主对话 verify 清单**：核对 diff 未越界（未顺手改无关文件）；逐条对照 `spec.md` 的 requirement；独立重跑 `pnpm test:e2e`；写库 change 额外核对 `GET /canvases?project_id=61` 无残留测试数据；通过后 `archive` 并更新状态表。
 - **决策落盘**：对话里确定的范围、接口取舍与风险必须写进该 change 的 `proposal.md` / `spec.md` / `design.md`，不得只留在聊天记录，否则下一个对话无法复用。
 - **归档归属**：由主对话执行 `openspec archive`（合并 delta 进主 specs 并移入 `changes/archive`），归档后把本文状态改为「已归档」。
 
