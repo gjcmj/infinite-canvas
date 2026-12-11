@@ -25,7 +25,7 @@
 | 序 | change | 状态 | 交付 |
 | --- | --- | --- | --- |
 | 1 | `cloud-auth-identity` | 已归档 | 云端入口、上下文、只读加载、可见范围 |
-| 2 | `cloud-canvas-store` | 待开始 | 画布保存、保存节奏、失败提示 |
+| 2 | `cloud-canvas-store` | 已归档 | 画布保存、保存节奏、失败提示、非创建者只读 |
 | 3 | `cloud-media-files` | 待开始 | 媒体上传、换链、本地缓存 |
 | 4 | `cloud-canvas-surface` | 待开始 | 画布内与配置面板裁剪 |
 | 5 | `cloud-model-gateway` | 待开始 | 网关渠道、模型清单、余额 |
@@ -39,9 +39,10 @@
 - 依赖：后端 `GET /projects`、`GET /projects/{id}`、`GET /canvas/health`、`GET /canvases`
 - 理由：前置页「项目管理」会携带 `canvasId` 直接进入已有画布，若只做空占位会让用户误以为内容丢失，因此读取必须与入口同批交付
 
-### 2. `cloud-canvas-store`
+### 2. `cloud-canvas-store`（已归档）
 
-- 范围：画布保存与保存节奏、首次保存时创建远端画布记录、冲突与失败提示
+- 归档：`openspec/changes/archive/2026-12-11-cloud-canvas-store`（主 specs 新增 `cloud-canvas-store`，`cloud-entry` 扩至 9 条 requirement）
+- 范围：画布保存与保存节奏、首次保存时创建远端画布记录、冲突与失败提示、非创建者只读查看
 - 不包含：媒体原件、界面裁剪
 - 依赖：`POST /canvases`、`DELETE /canvases/{canvas_id}`
 - 必须注意：后端每次保存即一次独立上传，因此不能沿用本地的高频自动保存
@@ -80,7 +81,7 @@
 - 测试用凭证与键值只在测试脚本与本地会话注入，不进入仓库、不写入业务代码
 - **凭证与运行方式（跨对话必需）**：`CLOUD_SSO_TK` 由本地 `.env.e2e`（已被 `.gitignore` 的 `.env*` 规则忽略）提供，`playwright.config.ts` 启动时自动加载。因此**任何对话直接执行 `pnpm test:e2e` 即可完成真实联调，不得向用户索取凭证**，也不得把凭证写入仓库、业务代码或测试源文件
 - **跨对话事实清单**：同源联调环境（`packages/workbench/vite.e2e.ts`）、HTTPS 自签、`/drama_forge` 代理、浏览器级 DNS 覆盖、测试基线 `group_id=3`/`project_id=61` 均已在仓库中，新对话不需要也不应重新搭一遍
-- **COS 预签名地址的 CORS（已实测）**：白名单不含端口。生产页面 `https://ucgc.le.com`（无端口）可正常跨域读取；测试页 `:3001` 会被浏览器按 CORS 拒绝（带端口的 Origin 不返回 `Access-Control-Allow-Origin`）。测试中由 Playwright 拦截后向真实 COS 取响应再回填，**仅用于绕过端口差异**：不得改业务代码、不得做反向代理（`jsonUrl` 是绝对地址且把 Host 签进预签名），也不得通过覆盖随机源伪造画布标识——标识一律经 URL 参数 `canvasId` 传入
+- **COS 预签名地址的 CORS（已实测）**：白名单不含端口。生产页面 `https://ucgc.le.com`（无端口）可正常跨域读取；带端口的 Origin 不返回 `Access-Control-Allow-Origin`，浏览器会拒绝。因此云端 e2e **不改写 Origin**：由本机 CONNECT 代理（`e2e/support/cloud-origin-proxy.mjs`）把浏览器到 `ucgc.le.com:443` 的连接转到本机 HTTPS 开发服务器，其它主机（含 COS）直连真实地址——页面 Origin 始终是生产值，CORS 校验与预签名都保持真实。禁止用改写 URL、代取响应等方式绕过 CORS，也不得占特权 443 端口或修改系统 hosts。
 
 ## 四、外部依赖与约定
 
