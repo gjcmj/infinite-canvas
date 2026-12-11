@@ -68,6 +68,9 @@ export function workbenchViteConfig(rootUrl: URL) {
         // 按实际请求转换，避免停止服务时等待已被取消的后台预转换。
         server: { preTransformRequests: false },
         plugins: [react(), localPluginsManifest()],
+        // 这几个运行期依赖只解析在各自工作台包内，pnpm 隔离下无法从应用根目录扫描到；
+        // 排除预打包后由 vite 按源码依赖直接解析，页面才不会因扫描失败而白屏。
+        optimizeDeps: { exclude: ["axios", "class-variance-authority", "aws4fetch", "ipaddr.js"] },
         resolve: {
             dedupe: ["react", "react-dom"],
             alias: {
