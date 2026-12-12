@@ -127,7 +127,7 @@
   3. 代码实现完成，`tasks.md` 的实现与用例条目逐项勾选
   4. 该 change 自己的真实联调用例通过（`pnpm test:e2e` 实跑，含真实后端用例；写库按第七节清理）
   5. 已提交 git，按阶段独立提交
-  6. 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况，以及**明确列出未完成或未验证的事项**
+  6. 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况，以及**明确列出未完成或未验证的事项**；这些事项必须同时写进该 change 的 `tasks.md` 末尾「## 未验证事项」一节——**只写在聊天回报里不算完成**，因为主对话看不到其它对话的聊天记录
 
 - **change 对话不做**（留给主对话）：verify、`openspec archive`、更新本文状态表、跨 change 一致性检查。verify 由主对话独立重跑测试并逐条对照规格，不采信 change 对话的自测结论。
 
@@ -182,6 +182,9 @@
 
 已归档但未自动覆盖的场景，按 change 记录，避免「以为测过」。
 
+- 台账由主对话在归档时**从该 change 的 `tasks.md` 「## 未验证事项」摘录**，不依赖聊天转达；该节缺失时按「未验证事项未申报」处理。
+- 主对话判断某项必须本次补测才能归档时，会**打回**而不是登记了事。
+
 | change | 未验证项 | 原因 | 补测方式 |
 | --- | --- | --- | --- |
 | `cloud-media-files` | 换链地址过期后重签（内存 TTL + 401/403 重签一次） | 3 小时有效期无法在测试中等待 | 注入过期地址或用缩短短 TTL 的构造 |
@@ -195,7 +198,7 @@
 
 ### 类型检查处理规则
 
-- **每个 change 交棒前由主对话跑一次**：`tsc -p packages/workbench/tsconfig.json --noEmit` 与 `tsc -p packages/shared/tsconfig.json --noEmit`。
+- **每个 change 交棒后、归档前由主对话跑一次**（不是开工前）：`tsc -p packages/workbench/tsconfig.json --noEmit` 与 `tsc -p packages/shared/tsconfig.json --noEmit`，与本次 `git diff --name-only` 比对。
 - **只认本次改动文件**：把输出与 `git diff --name-only` 比对，**本次改动涉及的文件内不得新增类型错误**；其它文件的错误属仓库既有问题（`todo.mdx` 已登记），不修、不混算。
 - **改动文件本身带既有错误时**：不要求本次强行修掉，但必须在回报里列出该文件的既有错误条数，并证明本次改动前后条数没有增加（例如 `canvas-prompt-chip-input.tsx` 等历史文件）。
 - **构建不跑**：`build:web` / `build:cli` 按项目约定由用户发版前执行。
