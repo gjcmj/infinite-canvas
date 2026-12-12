@@ -50,7 +50,8 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
     const projectIssue = !deletion && status === "error";
     const isCloud = storage.kind === "cloud";
     const failureCode = projectId ? saveFailures[projectId] : undefined;
-    const retryable = !isCloud || !failureCode || failureCode === "CLOUD_UNAVAILABLE";
+    // 可重试的失败包括网络类与内容校验类；权限与未登录重试也无意义。
+    const retryable = !isCloud || !failureCode || !["CLOUD_FORBIDDEN", "CLOUD_UNAUTHORIZED", "CLOUD_NOT_OWNER"].includes(failureCode);
     const noticeKey = deletion ? deletionIssue ? `${projectId}:delete:error` : "" : projectIssue ? `${projectId}:${status}` : loadError || error?.code || "";
     const open = Boolean(noticeKey) && dismissedNotice !== noticeKey;
     const { scope, copyProject, deleteProjects, creating } = useCanvasProjectActions(`storage-notice:${projectId ?? ""}:${noticeKey}:${open}`);
@@ -123,5 +124,6 @@ function cloudSaveFailureText(code: string | undefined) {
     if (code === "CLOUD_UNAUTHORIZED") return "账号未登录，正在返回登录页。";
     if (code === "CLOUD_FORBIDDEN") return "当前账号没有该项目的权限，无法保存修改。";
     if (code === "CLOUD_NOT_OWNER") return "只有画布创建者可以保存修改。";
-    return "云端保存失败，请检查网络后重试。";
+    if (code === "CLOUD_REJECTED") return "保存内容不符合云端要求，请调整后重试。";
+    return "云端保存失败，请稍后重试。";
 }

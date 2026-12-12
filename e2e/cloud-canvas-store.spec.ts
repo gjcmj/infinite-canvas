@@ -339,7 +339,7 @@ test.describe("保存失败提示", () => {
         await page.goto(await withContext(page, "e2e-mock-network"));
         await waitForCanvasPage(page);
         await createTextNode(page, 1);
-        await expect(page.getByText("云端保存失败，请检查网络后重试。")).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("云端保存失败，请稍后重试。")).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole("button", { name: "重试保存" })).toBeVisible();
     });
 

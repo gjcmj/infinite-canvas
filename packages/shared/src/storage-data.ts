@@ -127,7 +127,7 @@ export type StorageChange = { collection: string; key: string; clientId: string 
 
 export type StorageErrorCode =
     | "STORAGE_UNAVAILABLE" | "STORAGE_FILE_EXISTS" | "STORAGE_INVALID" | "STORAGE_WORK_TIME_MISSING" | "STORAGE_CHAT_PROJECT_MISSING" | "STORAGE_CHAT_DELETED" | "WORKSPACE_LOCKED"
-    | "CLOUD_UNAVAILABLE" | "CLOUD_UNAUTHORIZED" | "CLOUD_FORBIDDEN" | "CLOUD_NOT_OWNER";
+    | "CLOUD_UNAVAILABLE" | "CLOUD_UNAUTHORIZED" | "CLOUD_FORBIDDEN" | "CLOUD_NOT_OWNER" | "CLOUD_REJECTED";
 
 export class StorageError extends Error {
     constructor(public code: StorageErrorCode) {
@@ -139,7 +139,8 @@ export class StorageError extends Error {
             STORAGE_CHAT_PROJECT_MISSING: "有旧会话删除记录无法确认所属画布。请保留原工作区，将需要的画布导出并导入新工作区后再同步。",
             STORAGE_CHAT_DELETED: "这段对话已删除，请新建对话后继续。",
             WORKSPACE_LOCKED: "这个目录已被占用，请先退出使用它的本地程序。",
-            CLOUD_UNAVAILABLE: "云端保存失败，请检查网络后重试。",
+            CLOUD_UNAVAILABLE: "云端保存失败，请稍后重试。",
+            CLOUD_REJECTED: "保存内容不符合云端要求，请调整后重试。",
             CLOUD_UNAUTHORIZED: "账号未登录，请重新登录后再试。",
             CLOUD_FORBIDDEN: "当前账号没有该项目的权限。",
             CLOUD_NOT_OWNER: "只有画布创建者可以保存修改。",

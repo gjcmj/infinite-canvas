@@ -47,6 +47,8 @@ function saveFailure(error: unknown) {
         if (error.code === 40101) return new StorageError("CLOUD_UNAUTHORIZED");
         if (error.code === 40102) return new StorageError("CLOUD_FORBIDDEN");
         if (error.code === 40046) return new StorageError("CLOUD_NOT_OWNER");
+        // 40006 是后端参数校验（字段超长、非法枚举等），不是网络问题，提示必须区分开。
+        if (error.code === 40006 || error.code === 40049) return new StorageError("CLOUD_REJECTED");
     }
     return new StorageError("CLOUD_UNAVAILABLE");
 }
