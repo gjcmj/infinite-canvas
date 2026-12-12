@@ -191,4 +191,11 @@
 | `cloud-media-files` | 媒体请求触发的 `40101` 跳转 | 沿用统一出口，保存用例已验证跳转 | 媒体专用用例可选 |
 | `cloud-media-files` | 缓存参与存储统计、删除画布后缓存保留 | 委托既有统计与存储实现 | 视第 4 个 change 的存储视图决策再定 |
 | `cloud-media-files` | 后端拒绝（如超大文件）的提示 | 未构造大文件 | 用超过大小上限的文件构造 |
-| `cloud-media-files` | 未执行构建与类型检查 | 项目约定不跑构建 | 发版前由用户执行 |
+| `cloud-media-files` | 未执行构建 | 项目约定不跑构建 | 发版前由用户执行 |
+
+### 类型检查处理规则
+
+- **每个 change 交棒前由主对话跑一次**：`tsc -p packages/workbench/tsconfig.json --noEmit` 与 `tsc -p packages/shared/tsconfig.json --noEmit`。
+- **只认本次改动文件**：把输出与 `git diff --name-only` 比对，**本次改动涉及的文件内不得有类型错误**；其它文件的错误属仓库既有问题（`todo.mdx` 已登记），不修、不混算。
+- **构建不跑**：`build:web` / `build:cli` 按项目约定由用户发版前执行。
+- **首次执行结果**：`cloud-media-files` 归档时跑出 `services/cloud/context.ts` 缺 `isOwner` 的类型错误（运行时已被 `startCloud` 补齐，仅签名不准），已修复；修复后 cloud 相关文件类型干净，`packages/shared` 为 0 错误，`packages/workbench` 剩 26 条历史错误。
