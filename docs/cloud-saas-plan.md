@@ -196,6 +196,7 @@
 ### 类型检查处理规则
 
 - **每个 change 交棒前由主对话跑一次**：`tsc -p packages/workbench/tsconfig.json --noEmit` 与 `tsc -p packages/shared/tsconfig.json --noEmit`。
-- **只认本次改动文件**：把输出与 `git diff --name-only` 比对，**本次改动涉及的文件内不得有类型错误**；其它文件的错误属仓库既有问题（`todo.mdx` 已登记），不修、不混算。
+- **只认本次改动文件**：把输出与 `git diff --name-only` 比对，**本次改动涉及的文件内不得新增类型错误**；其它文件的错误属仓库既有问题（`todo.mdx` 已登记），不修、不混算。
+- **改动文件本身带既有错误时**：不要求本次强行修掉，但必须在回报里列出该文件的既有错误条数，并证明本次改动前后条数没有增加（例如 `canvas-prompt-chip-input.tsx` 等历史文件）。
 - **构建不跑**：`build:web` / `build:cli` 按项目约定由用户发版前执行。
 - **首次执行结果**：`cloud-media-files` 归档时跑出 `services/cloud/context.ts` 缺 `isOwner` 的类型错误（运行时已被 `startCloud` 补齐，仅签名不准），已修复；修复后 cloud 相关文件类型干净，`packages/shared` 为 0 错误，`packages/workbench` 剩 26 条历史错误。
