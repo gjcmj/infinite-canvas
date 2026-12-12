@@ -41,8 +41,8 @@
 - [x] 6.1 直接运行 `pnpm test:e2e`（配置自动加载 `.env.e2e`），保留原始输出并记录真实链路用例；未实际执行的用例不得写作「已验证」（验证：命令输出与报告保存，测试结束核对 8899 与 3001 端口已释放）
 - [x] 6.2 运行 `openspec validate cloud-media-files --strict`（验证：输出 valid）
 - [x] 6.3 更新 `CHANGELOG.md` 的 Unreleased，并按 AGENTS.md 检查 `apps/docs/content/docs/progress/todo.mdx` 与 `pending-test.mdx`（验证：变更记录存在且无待办遗漏）
-- [ ] 6.4 按阶段提交 Git（只 `git add` 本 change 文件，不使用 `-a`，不混入主对话维护的状态表与待决事项）（验证：`git status` 干净且提交内容只含本 change 文件）
-- [ ] 6.5 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况与未完成/未验证事项，然后停在本 change（不执行 verify / archive / 状态表更新）（验证：交付说明包含上述内容）
+- [x] 6.4 按阶段提交 Git（只 `git add` 本 change 文件，不使用 `-a`，不混入主对话维护的状态表与待决事项）（验证：`git status` 干净且提交内容只含本 change 文件）
+- [x] 6.5 回报 commit hash、`pnpm test:e2e` 原始输出、tasks 勾选情况与未完成/未验证事项，然后停在本 change（不执行 verify / archive / 状态表更新）（验证：交付说明包含上述内容）
 
 ## Workflow follow-up
 
