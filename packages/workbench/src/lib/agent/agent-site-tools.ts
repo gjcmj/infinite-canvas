@@ -3,6 +3,8 @@ import { saveMediaAsset } from "@workbench/services/asset-upload";
 import { nanoid } from "nanoid";
 import { useAgentStore } from "@workbench/stores/use-agent-store";
 import { fitNodeSize } from "@workbench/lib/canvas/canvas-node-size";
+import { ensureCanvasMediaKey } from "@workbench/lib/canvas/canvas-session-media";
+import { storage } from "@workbench/services/storage/runtime";
 import { audioMetadata, imageMetadata, videoMetadata } from "@workbench/lib/canvas/canvas-node-factory";
 import { toCanvasAssetInput } from "@workbench/lib/asset-utils";
 import { createImageThumbnail } from "@workbench/lib/image-thumbnail";
@@ -69,10 +71,16 @@ export async function runSiteTool(name: SiteToolName, input: SiteToolInput, cont
                 if (!image) throw new Error("REFERENCE_IMAGE_MISSING");
                 media = { nodeType: "image", title: image.name, ...fitNodeSize(image.width, image.height), metadata: imageMetadata(image) };
             }
+            let metadata = media.metadata;
+            if (storage.kind === "cloud" && media.nodeType !== "text" && (metadata.storageKey || metadata.content)) {
+                const storageKey = await ensureCanvasMediaKey({ kind: media.nodeType, storageKey: metadata.storageKey, url: metadata.content }, signal);
+                signal.throwIfAborted();
+                metadata = { ...metadata, storageKey, content: "" };
+            }
             const current = useAgentStore.getState().canvasContext;
             if (current?.applyOps !== original.applyOps || current.snapshot.projectId !== projectId) throw new Error("CANVAS_CHANGED");
             const id = nanoid();
-            const next = await current.applyOps([{ type: "add_node", id, ...media, title: input.title as string | undefined ?? media.title, position: { x: input.x as number | undefined ?? nextCanvasX(current.snapshot), y: input.y as number | undefined ?? 0 } }]);
+            const next = await current.applyOps([{ type: "add_node", id, ...media, metadata, title: input.title as string | undefined ?? media.title, position: { x: input.x as number | undefined ?? nextCanvasX(current.snapshot), y: input.y as number | undefined ?? 0 } }]);
             signal.throwIfAborted();
             const active = useAgentStore.getState().canvasContext;
             if (active?.applyOps !== current.applyOps || active.snapshot.projectId !== projectId) throw new Error("CANVAS_CHANGED");

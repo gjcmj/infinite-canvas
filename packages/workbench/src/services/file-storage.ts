@@ -3,6 +3,7 @@ import { storedAssetFromUrl } from "@workbench/lib/media-source";
 import { ModelExecutionError } from "@infinite-canvas/shared/model-http";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { storage } from "@workbench/services/storage/runtime";
+import { isCloudObjectKey, uploadCloudMedia } from "@workbench/services/cloud/media";
 import { nanoid } from "nanoid";
 import { getThumbnailDimensions } from "@workbench/lib/image-thumbnail";
 
@@ -34,6 +35,37 @@ export async function uploadMediaFile(input: string | Blob, prefix = "file", sig
 export async function mediaBlobMetadata(blob: Blob, signal?: AbortSignal): Promise<Pick<UploadedFile, "width" | "height" | "durationMs">> {
     const { poster: _poster, ...meta } = await readMediaInfo(blob, signal);
     return meta;
+}
+
+/**
+ * 画布入库用音视频：云端模式下上传到后端长期存储并只返回对象键，本机同时保留原件与封面；
+ * 本地模式与 `uploadMediaFile` 一致。
+ */
+export async function uploadCanvasMediaFile(input: string | Blob, prefix = "file", signal?: AbortSignal): Promise<UploadedFile & { storageKey: string }> {
+    if (storage.kind !== "cloud") return uploadMediaFile(input, prefix, signal);
+    signal?.throwIfAborted();
+    const asset = typeof input === "string" ? storedAssetFromUrl(input) : undefined;
+    let blob: Blob;
+    if (typeof input === "string") {
+        if (asset?.collection === "media") {
+            const cached = await store.getItem<Blob>(asset.key);
+            if (!cached) throw new ModelExecutionError("MODEL_RESULT_MISSING");
+            blob = cached;
+        } else {
+            try { blob = await readMediaBlob(undefined, input, { signal }); }
+            catch { signal?.throwIfAborted(); throw new ModelExecutionError("MODEL_RESULT_MISSING"); }
+        }
+    } else blob = input;
+    signal?.throwIfAborted();
+    const { poster, ...meta } = await readMediaInfo(blob, signal);
+    signal?.throwIfAborted();
+    const existingKey = asset?.collection === "media" && isCloudObjectKey(asset.key) ? asset.key : undefined;
+    if (existingKey) return { storageKey: existingKey, bytes: blob.size, mimeType: blob.type || "application/octet-stream", ...meta };
+    const uploaded = await uploadCloudMedia(blob, input instanceof File ? input.name : prefix);
+    signal?.throwIfAborted();
+    await store.setItem(uploaded.storageKey, blob);
+    if (poster) await storage.previews.setItem(uploaded.storageKey, poster).catch((error) => console.error("[media] poster", error));
+    return { storageKey: uploaded.storageKey, bytes: blob.size, mimeType: blob.type || "application/octet-stream", ...meta };
 }
 
 async function readMediaInfo(blob: Blob, signal?: AbortSignal): Promise<Pick<UploadedFile, "width" | "height" | "durationMs"> & { poster?: Blob }> {

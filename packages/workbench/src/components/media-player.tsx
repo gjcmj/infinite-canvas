@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { Play, X } from "lucide-react";
-import { PluginError } from "@infinite-canvas/shared/plugins";
+import { getPluginErrorMessage, PluginError } from "@infinite-canvas/shared/plugins";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { readMediaBlob } from "@workbench/services/file-storage";
 import { getImagePreviewRevision, loadImagePreview, previewUrlFor, subscribeImagePreviews } from "@workbench/services/image-storage";
@@ -64,7 +64,7 @@ export function MediaPlayer({ source, read, canvas, className }: { source: Sourc
             if (signal.aborted || current.current !== close) return;
             console.error("[media] playback", error);
             close();
-            toast.error(kind === "video" ? "视频暂时无法播放，请重试。" : "音频暂时无法播放，请重试。", workbenchMessageOptions.error);
+            toast.error(error instanceof PluginError ? getPluginErrorMessage(error) : kind === "video" ? "视频暂时无法播放，请重试。" : "音频暂时无法播放，请重试。", workbenchMessageOptions.error);
         };
         const onMediaError = () => { if (element.error) fail(element.error); };
         current.current = close;

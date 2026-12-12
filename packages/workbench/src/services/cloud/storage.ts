@@ -2,6 +2,7 @@ import type { StorageAdapter } from "@infinite-canvas/shared/storage";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 import { canvasDocumentSchema, type CanvasDocument } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { createBrowserStorage } from "../storage/browser";
+import { createCloudMediaCache } from "./media";
 import { deleteCloudCanvas, saveCloudCanvas } from "./save";
 import { adoptCloudCanvasId } from "./session";
 
@@ -57,5 +58,6 @@ export function createCloudStorage({ projectId, canvasId, document, adoptCanvasI
             return { key, deletedAt: "deletedAt" in deletion && deletion.deletedAt ? deletion.deletedAt : new Date().toISOString(), value: null };
         },
     };
-    return { ...base, kind: "cloud", projects };
+    // 图片与媒体集合在云端以本机缓存优先；缓存未命中时按对象键换链下载后写回。
+    return { ...base, kind: "cloud", projects, images: createCloudMediaCache(base.images), media: createCloudMediaCache(base.media) };
 }

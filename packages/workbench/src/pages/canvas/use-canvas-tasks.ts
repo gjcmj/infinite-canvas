@@ -3,7 +3,7 @@ import { assertModelTaskTarget, ModelExecutionError, modelAssetUrl, type ModelTa
 import { CanvasNodeType, isCanvasTaskBinding, type CanvasNodeData, type CanvasNodeMetadata, type CanvasTaskBinding } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { imageMetadata, audioMetadata, videoMetadata } from "@workbench/lib/canvas/canvas-node-factory";
 import { fitNodeSize } from "@workbench/lib/canvas/canvas-node-size";
-import { uploadMediaFile } from "@workbench/services/file-storage";
+import { uploadCanvasMediaFile } from "@workbench/services/file-storage";
 import { models } from "@workbench/services/api/models/runtime";
 import type { ModelRequestOptions } from "@workbench/services/api/models/types";
 import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
@@ -40,7 +40,7 @@ async function resultMetadata(session: CanvasSession, task: ModelTask, signal: A
     }
     const asset = task.result;
     if (!asset || typeof asset === "string" || Array.isArray(asset) || asset.collection !== "media" || !asset.key) throw new ModelExecutionError("MODEL_RESULT_MISSING");
-    const media = await uploadMediaFile(modelAssetUrl(asset), task.action, signal);
+    const media = await uploadCanvasMediaFile(modelAssetUrl(asset), task.action, signal);
     return task.action === "video" ? videoMetadata(media) : audioMetadata(media);
 }
 

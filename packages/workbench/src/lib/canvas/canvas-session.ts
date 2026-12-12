@@ -1,8 +1,9 @@
-import { uploadMediaFile, type UploadedFile } from "@workbench/services/file-storage";
+import { uploadCanvasMediaFile, type UploadedFile } from "@workbench/services/file-storage";
 import { ModelExecutionError } from "@infinite-canvas/shared/model-http";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { applyOps, canvasDocumentOpSchema, type CanvasDocumentOp } from "@infinite-canvas/shared/canvas/ops/apply";
+import { uploadExternalCanvasMedia } from "./canvas-session-media";
 import type { CanvasGraph } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { readonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
@@ -60,7 +61,7 @@ export class CanvasSession implements PublicCanvasSession {
 
     async commitMediaResult(source: { input: Blob | string } | { external: UploadedFile }, signal: AbortSignal, apply: (file: UploadedFile) => boolean, options?: { onAccepted?: () => void }) {
         if (this.readOnly) return;
-        const file = "external" in source ? source.external : await uploadMediaFile(source.input, "file", signal);
+        const file = "external" in source ? await uploadExternalCanvasMedia(source.external, signal) : await uploadCanvasMediaFile(source.input, "file", signal);
         signal.throwIfAborted();
         const revision = this.snapshot.revision;
         // 结果已入图后，发布通知抛错也算受理。

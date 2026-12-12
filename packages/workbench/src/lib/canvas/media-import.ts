@@ -6,7 +6,10 @@ import { CanvasNodeType, type CanvasGraph, type CanvasNodeData, type Position } 
 import { NODE_DEFAULT_SIZE } from "@infinite-canvas/shared/canvas/schema/node-specs";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import type { CanvasGenerationRequest } from "@workbench/lib/canvas/node-generation-state";
-import { uploadMediaFile } from "@workbench/services/file-storage";
+import { toast } from "sonner";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { storage } from "@workbench/services/storage/runtime";
+import { uploadCanvasMediaFile } from "@workbench/services/file-storage";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { isAudioFile } from "./canvas-generation-helpers";
@@ -36,6 +39,8 @@ export function registerCanvasMediaImport(session: CanvasSession, requests: Map<
             const canvas = context.canvas!;
             const controller = new AbortController();
             const signal = AbortSignal.any([context.signal, session.signal, controller.signal]);
+            const uploading = storage.kind === "cloud";
+            if (uploading) toast.loading("正在上传媒体…", { ...workbenchMessageOptions.info, id: "cloud-media-upload" });
             const unsubscribe = anchorId === undefined ? undefined : session.on("document.committed", (event) => {
                 if (event.removedNodeIds?.includes(anchorId) || session.getSnapshot().nodes.find((node) => node.id === anchorId)?.type !== original?.type) controller.abort(new PluginError("PLUGIN_NOT_FOUND"));
             });
@@ -50,7 +55,7 @@ export function registerCanvasMediaImport(session: CanvasSession, requests: Map<
                             const image = await prepareImage(file, signal);
                             return { type: CanvasNodeType.Image, title: file.name, ...fitNodeSize(image.width, image.height), metadata: imageMetadata(image) };
                         }
-                        const media = await uploadMediaFile(file, "media", signal);
+                        const media = await uploadCanvasMediaFile(file, "media", signal);
                         if (audio) {
                             const { width, height } = NODE_DEFAULT_SIZE[CanvasNodeType.Audio];
                             return { type: CanvasNodeType.Audio, title: file.name, width, height, metadata: audioMetadata(media) };
@@ -111,6 +116,7 @@ export function registerCanvasMediaImport(session: CanvasSession, requests: Map<
                 signal.throwIfAborted();
                 return canvas.getSnapshot();
             } finally {
+                if (uploading) toast.dismiss("cloud-media-upload");
                 unsubscribe?.();
             }
         },

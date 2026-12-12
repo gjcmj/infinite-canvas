@@ -2,6 +2,7 @@ import { network } from "@workbench/services/network/runtime";
 import { storedAssetFromUrl } from "@workbench/lib/media-source";
 import { storage } from "@workbench/services/storage/runtime";
 import { PluginError } from "@infinite-canvas/shared/plugins";
+import { isCloudObjectKey, uploadCloudMedia } from "@workbench/services/cloud/media";
 import { nanoid } from "nanoid";
 import { createImageThumbnail } from "@workbench/lib/image-thumbnail";
 
@@ -15,6 +16,7 @@ export type UploadedImage = {
 };
 
 const previewUrls = new Map<string, string>();
+const previewErrors = new Map<string, unknown>();
 const previewListeners = new Set<() => void>();
 let previewRevision = 0;
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -59,6 +61,26 @@ export async function uploadImage(input: string | Blob, options?: ImageReadOptio
     const size = await imageBlobDimensions(blob, options?.signal);
     const storageKey = "storageKey" in result ? result.storageKey : await saveImageBlob(blob);
     return { url: URL.createObjectURL(blob), storageKey, width: size.width, height: size.height, bytes: blob.size, mimeType: blob.type.startsWith("image/") ? blob.type : "" };
+}
+
+/**
+ * 画布入库用图片：云端模式下上传到后端长期存储并只返回对象键，本机同时保留原件缓存；
+ * 本地模式与 `uploadImage` 一致。外部地址无法下载时直接失败，避免把临时地址写进画布。
+ */
+export async function uploadCanvasImage(input: string | Blob, options?: ImageReadOptions): Promise<UploadedImage> {
+    if (storage.kind !== "cloud") return uploadImage(input, options);
+    const result = await resolveImageInput(input, options);
+    throwIfAborted(options?.signal);
+    if ("external" in result) throw new PluginError("CLOUD_MEDIA_READ_FAILED");
+    const blob = "blob" in result ? result.blob : await readImageBlob(result.storageKey, undefined, options);
+    const size = await imageBlobDimensions(blob, options?.signal);
+    const mimeType = blob.type.startsWith("image/") ? blob.type : "";
+    if ("storageKey" in result && isCloudObjectKey(result.storageKey)) return { url: "", storageKey: result.storageKey, width: size.width, height: size.height, bytes: blob.size, mimeType };
+    const uploaded = await uploadCloudMedia(blob, input instanceof File ? input.name : "image");
+    throwIfAborted(options?.signal);
+    await storage.images.setItem(uploaded.storageKey, blob);
+    await createImageThumbnail(blob).then((thumbnail) => thumbnail && storage.previews.setItem(uploaded.storageKey, thumbnail)).catch((error) => console.error("[images] thumbnail", error));
+    return { url: "", storageKey: uploaded.storageKey, width: size.width, height: size.height, bytes: blob.size, mimeType };
 }
 
 /** 图片原件写入新键后不再覆盖；缩略图按同键保存。 */
@@ -158,6 +180,11 @@ export function previewUrlFor(storageKey?: string) {
     return storageKey ? previewUrls.get(storageKey) : undefined;
 }
 
+/** 最近一次缩略图读取失败的原因，供展示层区分无权限与普通读取失败。 */
+export function imagePreviewError(storageKey?: string) {
+    return storageKey ? previewErrors.get(storageKey) : undefined;
+}
+
 // 缩略图加载完成时通知展示界面。
 export function subscribeImagePreviews(listener: () => void) {
     previewListeners.add(listener);
@@ -177,12 +204,20 @@ export async function loadImagePreview(storageKey?: string) {
     if (!storageKey) return undefined;
     const cached = previewUrls.get(storageKey);
     if (cached) return cached;
-    let preview = await storage.previews.getItem<Blob>(storageKey);
-    if (!preview) {
-        const original = await storage.images.getItem<Blob>(storageKey);
-        preview = original && await createImageThumbnail(original).catch(() => undefined) || null;
-        if (!preview) return undefined;
-        await storage.previews.setItem(storageKey, preview);
+    let preview: Blob | null;
+    try {
+        preview = await storage.previews.getItem<Blob>(storageKey);
+        if (!preview) {
+            const original = await storage.images.getItem<Blob>(storageKey);
+            preview = original && await createImageThumbnail(original).catch(() => undefined) || null;
+            if (!preview) return undefined;
+            await storage.previews.setItem(storageKey, preview).catch((error) => console.warn("[images] preview cache", error));
+        }
+        previewErrors.delete(storageKey);
+    } catch (error) {
+        console.warn("[images] preview read", storageKey, error);
+        previewErrors.set(storageKey, error);
+        return undefined;
     }
     const url = previewUrls.get(storageKey) ?? URL.createObjectURL(preview);
     previewUrls.set(storageKey, url);

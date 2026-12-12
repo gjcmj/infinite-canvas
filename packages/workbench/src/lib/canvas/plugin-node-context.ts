@@ -1,5 +1,5 @@
 import { PluginError } from "@infinite-canvas/shared/plugins";
-import { uploadMediaFile } from "@workbench/services/file-storage";
+import { uploadCanvasMediaFile } from "@workbench/services/file-storage";
 import { canvasNodeIndex } from "./graph-index";
 import { getPluginNodeContext } from "@workbench/lib/plugins/runtime";
 import type { CanvasTheme } from "@workbench/lib/canvas-theme";
@@ -32,7 +32,7 @@ export function buildNodeContext(host: CanvasPluginHost, node: CanvasNodeData, t
                 if (!storageKey) {
                     const file = files.get(slot);
                     if (!file) throw new PluginError("PLUGIN_NOT_FOUND");
-                    storageKey = (await uploadMediaFile(file, "file", signal)).storageKey;
+                    storageKey = (await uploadCanvasMediaFile(file, "file", signal)).storageKey;
                 }
                 slots.push({ slot, storageKey });
             }

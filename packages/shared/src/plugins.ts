@@ -120,6 +120,10 @@ export const pluginErrorMessages = {
     PLUGIN_PROJECT_CHANGED: "画布已切换，当前操作已取消。",
     PLUGIN_OPERATION_FAILED: "插件操作未完成，请重试或联系插件作者。",
     PLUGIN_DEVELOPMENT_ONLY: "请在开发模式中加载本地插件。",
+    CLOUD_MEDIA_UPLOAD_FAILED: "媒体上传失败，请检查网络后重试。",
+    CLOUD_MEDIA_FORBIDDEN: "当前账号没有该团队的媒体权限。",
+    CLOUD_MEDIA_REJECTED: "媒体文件未被云端接受，请检查文件大小后重试。",
+    CLOUD_MEDIA_READ_FAILED: "媒体暂时无法读取，请重试。",
 } as const;
 
 export type PluginErrorCode = keyof typeof pluginErrorMessages;

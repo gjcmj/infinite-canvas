@@ -14,12 +14,25 @@ import { readNodeResource } from "@workbench/lib/canvas/node-registry";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
-import { loadImagePreview, previewUrlFor, subscribeImagePreviews, getImagePreviewRevision } from "@workbench/services/image-storage";
+import { getImagePreviewRevision, imagePreviewError, loadImagePreview, previewUrlFor, subscribeImagePreviews } from "@workbench/services/image-storage";
+import { storage } from "@workbench/services/storage/runtime";
+import { isCloudObjectKey } from "@workbench/services/cloud/media";
 import { CanvasNodeBatchFrame } from "../canvas-node-batch-frame";
 import { buildImageSlotCopy, buildImageSlotRemoval, buildImageSlotSelection } from "./image-transactions";
 
 type ImageSlot = NonNullable<NonNullable<ReadonlyCanvasNode["metadata"]>["images"]>[number];
 const selectionColor = "var(--canvas-node-activeStroke, #2f80ff)";
+
+/** 云端媒体读不到时明确提示；同一时刻只显示一条，恢复后自动消失。 */
+function loadCanvasPreview(storageKey?: string) {
+    if (!storageKey) return;
+    void loadImagePreview(storageKey).then((preview) => {
+        if (preview || storage.kind !== "cloud" || !isCloudObjectKey(storageKey)) return;
+        const error = imagePreviewError(storageKey);
+        const message = error instanceof PluginError ? getPluginErrorMessage(error) : "媒体暂时无法读取，请重试。";
+        toast.error(message, { ...workbenchMessageOptions.error, id: "media-read-failed" });
+    });
+}
 
 export function ImageContent({ ctx }: CanvasNodeContentProps) {
     const { node, theme, expanded: batchExpanded } = ctx;
@@ -28,7 +41,7 @@ export function ImageContent({ ctx }: CanvasNodeContentProps) {
     const hasImage = resource?.kind === "image";
     const info = showImageInfo && hasImage ? <ImageInfoBar node={node} /> : null;
     const [failedPreview, setFailedPreview] = useState<string>();
-    useEffect(() => { if (hasImage) void loadImagePreview(resource.storageKey); }, [hasImage, resource?.storageKey]);
+    useEffect(() => { if (hasImage) loadCanvasPreview(resource.storageKey); }, [hasImage, resource?.storageKey]);
     const run = async (action: () => Promise<unknown>) => {
         try { await action(); } catch (error) {
             if (!ctx.scope.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error);
@@ -141,7 +154,7 @@ function ExpandedImageCard({ node, image, index, scope, onView, onSetPrimary, on
     const resource = readNodeResource(node, "render", scope, image.id);
     const hasImage = resource?.kind === "image";
     const [failedPreview, setFailedPreview] = useState<string>();
-    useEffect(() => { if (hasImage) void loadImagePreview(resource.storageKey); }, [hasImage, resource?.storageKey]);
+    useEffect(() => { if (hasImage) loadCanvasPreview(resource.storageKey); }, [hasImage, resource?.storageKey]);
     useSyncExternalStore(subscribeImagePreviews, getImagePreviewRevision);
     const count = node.metadata?.images?.length || 0;
     const columns = Math.min(count, 4);

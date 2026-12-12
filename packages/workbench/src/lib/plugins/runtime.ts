@@ -297,9 +297,9 @@ function createPluginInstance(pkg: PluginPackage, scope: PluginScope, registry =
                 const active = AbortSignal.any([scope.signal, signal]);
                 return tracked(scope, async () => {
                     assertEnabled();
-                    const { uploadImage } = await import("@workbench/services/image-storage");
+                    const { uploadCanvasImage } = await import("@workbench/services/image-storage");
                     assertEnabled();
-                    const image = await uploadImage(file, { signal: active });
+                    const image = await uploadCanvasImage(file, { signal: active });
                     active.throwIfAborted();
                     return image;
                 });
