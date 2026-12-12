@@ -1,4 +1,4 @@
-import type { CloudSession } from "./session";
+import type { CloudEntrySession } from "./session";
 
 export type CloudEntryProblem = "MISSING_CONTEXT" | "INVALID_CANVAS_ID" | "PROJECT_NOT_CANVAS" | "CANVAS_NOT_FOUND" | "CANVAS_UNREADABLE";
 
@@ -19,7 +19,7 @@ function positiveInteger(value: string | null) {
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function readCloudSession(search: string, store: Storage = localStorage): CloudSession {
+export function readCloudSession(search: string, store: Storage = localStorage): CloudEntrySession {
     const groupId = positiveInteger(store.getItem(cloudContextKeys.groupId));
     const projectId = positiveInteger(store.getItem(cloudContextKeys.projectId));
     if (groupId === null || projectId === null) throw new CloudEntryError("MISSING_CONTEXT");

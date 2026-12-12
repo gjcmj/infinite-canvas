@@ -2,7 +2,7 @@ import { nanoid } from "nanoid";
 import { canvasDocumentSchema, type CanvasDocument } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { cloudJson } from "./api";
 import { CloudEntryError } from "./context";
-import type { CloudSession } from "./session";
+import type { CloudEntrySession } from "./session";
 
 type CloudProject = { id?: number; projectKind?: number };
 type CloudCanvasItem = { canvasId?: string; title?: string; jsonUrl?: string; isOwner?: boolean };
@@ -12,12 +12,12 @@ const pageSize = 200;
 const maxPages = 50;
 
 /** 画布接口只对画布项目开放，提前校验可以避免进入后收到 40049。 */
-export async function assertCanvasProject(session: CloudSession) {
+export async function assertCanvasProject(session: CloudEntrySession) {
     const project = await cloudJson<CloudProject>(`/projects/${session.projectId}`);
     if (project?.projectKind !== 2) throw new CloudEntryError("PROJECT_NOT_CANVAS");
 }
 
-async function findCanvas(session: CloudSession & { canvasId: string }) {
+async function findCanvas(session: CloudEntrySession & { canvasId: string }) {
     for (let page = 1; page <= maxPages; page += 1) {
         const result = await cloudJson<CloudCanvasList>(`/canvases?project_id=${session.projectId}&page=${page}&pageSize=${pageSize}`);
         const hit = result?.list?.find((item) => item.canvasId === session.canvasId);
@@ -37,7 +37,7 @@ function blankDocument(projectId: number): CanvasDocument {
     return { schemaVersion: 1, id: String(projectId), title: "无限画布", nodes: [], connections: [], createdAt: now, updatedAt: now };
 }
 
-export async function loadCloudCanvas(session: CloudSession): Promise<{ canvasId: string; document: CanvasDocument; isOwner: boolean }> {
+export async function loadCloudCanvas(session: CloudEntrySession): Promise<{ canvasId: string; document: CanvasDocument; isOwner: boolean }> {
     if (!session.canvasId) return { canvasId: nanoid(), document: blankDocument(session.projectId), isOwner: true };
     const item = await findCanvas({ ...session, canvasId: session.canvasId });
     if (!item) throw new CloudEntryError("CANVAS_NOT_FOUND");

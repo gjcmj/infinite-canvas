@@ -1,6 +1,9 @@
 /** 启动时解析出的云端会话上下文，供路由与页面读取。 */
 export type CloudSession = { groupId: number; projectId: number; canvasId: string | null; isOwner: boolean };
 
+/** 入口阶段只能拿到团队、项目与画布标识；归属（isOwner）在读取画布后才确定。 */
+export type CloudEntrySession = Pick<CloudSession, "groupId" | "projectId" | "canvasId">;
+
 let current: CloudSession | null = null;
 
 export function setCloudSession(session: CloudSession) {
