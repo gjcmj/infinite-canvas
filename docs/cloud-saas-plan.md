@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | 1 | `cloud-auth-identity` | 已归档 | 云端入口、上下文、只读加载、可见范围 |
 | 2 | `cloud-canvas-store` | 已归档 | 画布保存、保存节奏、失败提示、非创建者只读 |
-| 3 | `cloud-media-files` | 待开始 | 媒体上传、换链、本地缓存 |
+| 3 | `cloud-media-files` | 已归档 | 媒体上传与对象键、按需换链、本地缓存 |
 | 4 | `cloud-canvas-surface` | 待开始 | 画布内与配置面板裁剪 |
 | 5 | `cloud-model-gateway` | 待开始 | 网关渠道、模型清单、余额 |
 | 6 | `cloud-asset-library-scope` | 待开始 | 资产库按项目分组 |
@@ -47,8 +47,9 @@
 - 依赖：`POST /canvases`、`DELETE /canvases/{canvas_id}`
 - 必须注意：后端每次保存即一次独立上传，因此不能沿用本地的高频自动保存
 
-### 3. `cloud-media-files`
+### 3. `cloud-media-files`（已归档）
 
+- 归档：`openspec/changes/archive/2026-12-12-cloud-media-files`（主 specs 新增 `cloud-media-files`，6 条 requirement）
 - 范围：媒体上传到后端并由节点保存对象键；按需批量换取访问地址；本地缓存二进制本体
 - 不包含：预签名地址的持久化（地址有时效，只能按需申请）
 - 依赖：`POST /files/upload`、`POST /files/urls`
@@ -167,3 +168,18 @@
   3. 提供面向用户的存储清理入口（与第 4 个 change 隐藏「本地存储」页的安排相关，需一起决策）
   4. 不处理（对象存储成本累积）
 - **推荐**：先观察真实用量，与产品/后端确认是否采用路径 2 或 3；**未确认前不写进任何 spec**。
+
+## 九、未验证台账
+
+已归档但未自动覆盖的场景，按 change 记录，避免「以为测过」。
+
+| change | 未验证项 | 原因 | 补测方式 |
+| --- | --- | --- | --- |
+| `cloud-media-files` | 换链地址过期后重签（内存 TTL + 401/403 重签一次） | 3 小时有效期无法在测试中等待 | 注入过期地址或用缩短短 TTL 的构造 |
+| `cloud-media-files` | 单批 >100 个对象键的分块请求 | 没有百张以上素材的用例 | 用接口批量造 100+ 文件再断言分块 |
+| `cloud-media-files` | 视频/音频首次播放（需完整下载） | e2e 只实测了图片 | 补一条视频播放用例 |
+| `cloud-media-files` | 素材库插入、插件节点附件、Agent 插入、节点复制不重复上传 | 主路径已覆盖，分支未单测 | 各自补最小用例 |
+| `cloud-media-files` | 媒体请求触发的 `40101` 跳转 | 沿用统一出口，保存用例已验证跳转 | 媒体专用用例可选 |
+| `cloud-media-files` | 缓存参与存储统计、删除画布后缓存保留 | 委托既有统计与存储实现 | 视第 4 个 change 的存储视图决策再定 |
+| `cloud-media-files` | 后端拒绝（如超大文件）的提示 | 未构造大文件 | 用超过大小上限的文件构造 |
+| `cloud-media-files` | 未执行构建与类型检查 | 项目约定不跑构建 | 发版前由用户执行 |
