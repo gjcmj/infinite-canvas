@@ -89,6 +89,7 @@
 - 联调方式：**每个 change 都必须带自己的真实联调用例**，不以 mock 替代。做法是用浏览器级 DNS 覆盖（`--host-resolver-rules`）把 `ucgc.le.com` 指向本机，页面以 HTTPS 暴露，开发服务器把 `/drama_forge` 代理到真实后端，页面与接口同源；**不修改系统 hosts**，不影响日常浏览
 - mock 只用于难以构造的分支（未登录、项目类型不符、画布不存在），真实链路必须有独立用例
 - 测试用凭证与键值只在测试脚本与本地会话注入，不进入仓库、不写入业务代码
+- **验收只认 e2e**：交接文档第 10 节规定端到端是唯一可接受的验收方式，**不接受「人工逐项点」**。因此 `apps/docs/content/docs/progress/pending-test.mdx` **不承载云端改造的验收项**；确实无法自动化的场景写进本文第九节「未验证台账」，不写成人工验收清单。该文件中的本地版历史条目保持原样。
 - **凭证与运行方式（跨对话必需）**：`CLOUD_SSO_TK` 由本地 `.env.e2e`（已被 `.gitignore` 的 `.env*` 规则忽略）提供，`playwright.config.ts` 启动时自动加载。因此**任何对话直接执行 `pnpm test:e2e` 即可完成真实联调，不得向用户索取凭证**，也不得把凭证写入仓库、业务代码或测试源文件
 - **跨对话事实清单**：同源联调环境（`packages/workbench/vite.e2e.ts`）、HTTPS 自签、`/drama_forge` 代理、浏览器级 DNS 覆盖、测试基线 `group_id=3`/`project_id=61` 均已在仓库中，新对话不需要也不应重新搭一遍
 - **COS 预签名地址的 CORS（已实测）**：白名单不含端口。生产页面 `https://ucgc.le.com`（无端口）可正常跨域读取；带端口的 Origin 不返回 `Access-Control-Allow-Origin`，浏览器会拒绝。因此云端 e2e **不改写 Origin**：由本机 CONNECT 代理（`e2e/support/cloud-origin-proxy.mjs`）把浏览器到 `ucgc.le.com:443` 的连接转到本机 HTTPS 开发服务器，其它主机（含 COS）直连真实地址——页面 Origin 始终是生产值，CORS 校验与预签名都保持真实。禁止用改写 URL、代取响应等方式绕过 CORS，也不得占特权 443 端口或修改系统 hosts。**媒体文件**（`POST /files/urls` 返回的预签名地址、浏览器直连 COS）同样走这套方案，不要另建代理或代取手段。
