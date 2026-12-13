@@ -74,6 +74,10 @@
 - 范围：渠道收敛为唯一系统网关、以网关模型清单驱动所有模型选择、余额展示、视频接口契约适配；**第 4 个 change 留给本 change 的边界项：渠道页里的音频模型配置随网关收敛一并清除**
 - 不包含：新增模型服务商、自建计费
 - 依赖：`GET /general/v1/api/models`、`/general/v1/responses`、`/general/v1/images/generations`、`/general/v1/videos`、`GET /canvas/health`
+- **前置（开工前先改 AGENTS.md 的三条系统行为描述）**——按「只写长期约定、系统行为以 spec 为准」的规则，这三条已过时，且本 change 会直接踩到，必须在 propose 之前改掉：
+  1. 「浏览器本地模式的模型密钥在浏览器，由浏览器直接请求模型服务」→ 改为分模式：云端经后端网关、不使用用户密钥；浏览器本地模式与本地服务模式保持原描述。
+  2. 「内置聊天……浏览器本地模式直连模型」→ 补齐云端不提供内置聊天与 Agent 入口（第 4 个 change 已隐藏），该条只适用于本地模式。
+  3. 「画布聊天记录……Web 使用浏览器 localforage」→ 限定为本地模式；云端不产生聊天记录，localforage 在云端只作为媒体等本地缓存。
 
 ### 6. `cloud-asset-library-scope`
 
