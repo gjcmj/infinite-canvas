@@ -66,12 +66,12 @@
   - 配置面板隐藏：`builtin:external-agent`（Agent配置）、`builtin:plugins`（插件）、`builtin:local-proxy`（本地代理）、`builtin:object-storage`（对象存储）、`builtin:prompt-sources`（提示词来源）、`builtin:local-storage`（本地存储）
   - 配置面板底部「导入配置 / 导出配置」隐藏（含密钥，云端无此概念）
   - **插件面板同步只读**：第 3 个 change 显式留下的缺口——只读画布下第三方插件面板的编辑控件与提交按钮必须禁用或隐藏，避免「点了没反应」
-  - 音频节点不可建立：内置节点定义置 `showInCreateMenu: false`、创建菜单过滤、上传音频文件时拒绝、节点面板的 audio 模式入口隐藏；**已存在的音频节点仍需正常渲染**
+  - 音频节点在云端**完全不存在**：所有新增路径（创建菜单、上传/拖入/替换、素材库插入、复制/粘贴、插件命令、Agent/MCP）统一拒绝，文档操作层兜底；**不写旧节点渲染兼容、不做迁移或清理兜底**——项目未上线，云端不存在含音频节点的画布
   - 页签与入口的隐藏必须可回退：本地模式保持完整能力，不删除任何功能代码
 
 ### 5. `cloud-model-gateway`
 
-- 范围：渠道收敛为唯一系统网关、以网关模型清单驱动所有模型选择、余额展示、视频接口契约适配
+- 范围：渠道收敛为唯一系统网关、以网关模型清单驱动所有模型选择、余额展示、视频接口契约适配；**第 4 个 change 留给本 change 的边界项：渠道页里的音频模型配置随网关收敛一并清除**
 - 不包含：新增模型服务商、自建计费
 - 依赖：`GET /general/v1/api/models`、`/general/v1/responses`、`/general/v1/images/generations`、`/general/v1/videos`、`GET /canvas/health`
 
