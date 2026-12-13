@@ -79,7 +79,8 @@
 - `apps/docs/index.md` 放给 AI 使用的文档索引，不要再放到 `apps/docs/content/docs/` 内容目录里。
 - 详细功能介绍写到 `apps/docs/content/docs/overview/features.mdx`。
 - 后续待办写到 `apps/docs/content/docs/progress/todo.mdx`。
-- 已实现但还需要用户测试确认的事项写到 `apps/docs/content/docs/progress/pending-test.mdx`。
+- 云端 SaaS 改造阶段的验收只认 `e2e/*.spec.ts`（Playwright 实跑）；该阶段不写 `pending-test.mdx` 的人工验收项，无法自动化的场景登记到 `docs/cloud-saas-plan.md` 第九节「未验证台账」。`pending-test.mdx` 中的本地版历史条目保持不变。
+- 已实现但还需要用户测试确认的事项写到 `apps/docs/content/docs/progress/pending-test.mdx`（仅适用于本地版功能）。
 - `apps/docs/content/docs/progress/pending-test.mdx` 用来记录这个版本实际做了哪些可测试变更；`CHANGELOG.md` 的 `Unreleased` 只保留对这些变更的版本级归纳，避免逐条照搬实现细节。
 - `CHANGELOG.md` 同一版本的条目逐行排列，条目之间不留空行；版本标题前后保留空行。
 - 每次重大改动（新增/调整/删除功能、接口或工具，影响用户可感知行为）完成后，都要在 `CHANGELOG.md` 的 `Unreleased` 追加一条记录，按 `[新增]` / `[调整]` / `[修复]` / `[优化]` 前缀分类，用一句中文归纳；纯内部重构、格式化、无用户可感知影响的小改动可不记。
