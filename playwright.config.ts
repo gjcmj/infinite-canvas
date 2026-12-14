@@ -36,7 +36,7 @@ export default defineConfig({
         },
         {
             name: "cloud",
-            testMatch: /cloud-(entry|canvas-store|media-files)\.spec\.ts/,
+            testMatch: /cloud-(entry|canvas-store|media-files|canvas-surface)\.spec\.ts/,
             use: {
                 ...devices["Desktop Chrome"],
                 baseURL: cloudOrigin,
