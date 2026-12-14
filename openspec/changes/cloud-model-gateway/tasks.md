@@ -11,13 +11,14 @@
 
 ## 2. 网关生成链路
 
-- [ ] 2.1 新增 `packages/workbench/src/services/api/models/cloud.ts` 的文本分支：映射 `instructions` / `input` / `reasoning.effort`，把完整响应一次性推给 `onEvent`，含参考图时明确报错；验证：云端文本节点生成写入返回文本，带参考图时节点显示不支持提示。
-- [ ] 2.2 实现同一适配器的图片分支：提交模型、提示词、尺寸、参考素材与 `count`，逐张下载预签名地址为 data URL；验证：云端图片节点请求体含 `group_id`、`project_id`、`model` 与 `image`，结果进入既有媒体上传流程。
-- [ ] 2.3 实现视频提交与查询分支：`content` 使用参考角色，`duration` / `resolution` / `ratio` 适配，状态映射 `queued` / `running` / `succeeded` / `failed`；验证：提交返回 `video_*` 并写入画布任务，轮询完成后节点得到视频。
-- [ ] 2.4 实现网关错误映射（`401` 跳登录、`429` 余额不足、`403` / `400` / `503` 展示上游说明、同步请求不重试），并在 `startup/cloud.ts` 注入云端模型适配器；验证：路由构造 `429` 与 `503`，节点分别显示余额不足与上游错误说明。
-- [ ] 2.5 云端视频设置隐藏首尾帧模式并强制参考模式；验证：云端视频节点设置只有「全能参考模式」，本地构建仍有两个模式。
-- [ ] 2.6 在 `e2e/cloud-model-gateway.spec.ts` 增加生成用例：真实网关提交一条非法模型的文本请求以验证鉴权、请求路径与错误原文，图片与视频提交用路由拦截断言请求体；验证：同一文件云端用例全部通过，失败提示含后端原文。
-- [ ] 2.7 在 `CHANGELOG.md` 的 `Unreleased` 追加一条 `[调整]` 记录；验证：条目位于 `Unreleased` 且为单行中文归纳，不混入本地版描述。
+- [ ] 2.1 新增 `packages/workbench/src/services/api/models/cloud.ts` 的文本分支：映射 `instructions` / `input` / `reasoning.effort`，把完整响应一次性推给 `onEvent`，消息中的图片部分直接丢弃；验证：云端文本节点生成写入返回文本，上游连接图片时请求仍只含文字。
+- [ ] 2.2 在 `components/canvas/canvas-node-prompt-panel.tsx` 对云端文本模式隐藏 `CanvasNodeReferenceBar`（悬浮面板与放大编辑弹窗均隐藏），并把 `canUseReferences` 视为 `false`；验证：云端文本节点两个入口都不出现「参考内容」，本地构建仍显示。
+- [ ] 2.3 实现同一适配器的图片分支：提交模型、提示词、尺寸、参考素材与 `count`，逐张下载预签名地址为 data URL；验证：云端图片节点请求体含 `group_id`、`project_id`、`model` 与 `image`，结果进入既有媒体上传流程。
+- [ ] 2.4 实现视频提交与查询分支：`content` 使用参考角色，`duration` / `resolution` / `ratio` 适配，状态映射 `queued` / `running` / `succeeded` / `failed`；验证：提交返回 `video_*` 并写入画布任务，轮询完成后节点得到视频。
+- [ ] 2.5 实现网关错误映射（`401` 跳登录、`429` 余额不足、`403` / `400` / `503` 展示上游说明、同步请求不重试），并在 `startup/cloud.ts` 注入云端模型适配器；验证：路由构造 `429` 与 `503`，节点分别显示余额不足与上游错误说明。
+- [ ] 2.6 云端视频设置隐藏首尾帧模式并强制参考模式；验证：云端视频节点设置只有「全能参考模式」，本地构建仍有两个模式。
+- [ ] 2.7 在 `e2e/cloud-model-gateway.spec.ts` 增加生成用例：断言云端文本节点没有参考内容入口，真实网关提交一条非法模型的文本请求以验证鉴权、请求路径与错误原文，图片与视频提交用路由拦截断言请求体；验证：同一文件云端用例全部通过，失败提示含后端原文。
+- [ ] 2.8 在 `CHANGELOG.md` 的 `Unreleased` 追加一条 `[调整]` 记录；验证：条目位于 `Unreleased` 且为单行中文归纳，不混入本地版描述。
 
 ## 3. 验收与交接
 

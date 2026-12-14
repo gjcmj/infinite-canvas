@@ -9,6 +9,7 @@
 - 云端「渠道」页收敛为**唯一只读系统网关**：不再新增、编辑、删除渠道或分组，不显示赞助商、API Key、服务地址与模型拉取入口；展示系统网关身份、模型清单（文本/图片/视频）与团队余额。
 - 云端模型选择由 `GET /general/v1/api/models` 的网关清单驱动：启动时加载一次，画布节点、偏好设置等所有模型选择器只提供清单内的模型，按 `capability` 分组；**清单不含音频模型**，渠道页与偏好设置中的音频模型配置一并清除。
 - 云端模型请求改走后端网关：文本走 `POST /general/v1/responses`，图片走 `POST /general/v1/images/generations`，视频走 `POST /general/v1/videos` 与 `GET /general/v1/videos/{video_id}`；请求只带模型名、`group_id`、`project_id` 与画布参数，**不使用、不保存用户密钥**。
+- 云端文本节点裁剪参考内容：文本节点的生成面板与放大编辑 MUST NOT 再出现「参考内容」区域、参考缩略图与添加参考节点入口；文本生成只提交提示词文本，已连接的图片等素材不进入请求，也不因此阻止生成。本地模式保留参考内容功能。
 - 视频接口按 OpenAI 视频对象契约适配：提交后立即拿到 `video_*` 标识，轮询 `queued`/`running`/`succeeded`/`failed`，成功时取 `content.video_url`；不再复用本地 Seedance 脚本的 `first_frame`/`last_frame` 与生成音频、水印参数。
 - 网关错误按统一约定呈现：`401`/`40101` 走登录跳转；`429 insufficient_quota` 明确提示余额不足；`403 permission_denied`、`503 server_error` 与 `400` 参数错误尽量展示上游原始说明，不自动重试同步请求。
 - 本地浏览器模式与 CLI/Desktop 的渠道、模型选择、调用脚本与生成链保持不变。
@@ -17,7 +18,7 @@
 
 ### New Capabilities
 
-- `cloud-model-gateway`: 云端唯一的系统模型网关渠道、网关清单驱动的模型选择、经网关的文本/图片/视频调用与余额展示。
+- `cloud-model-gateway`: 云端唯一的系统模型网关渠道、网关清单驱动的模型选择、经网关的文本/图片/视频调用、文本节点参考内容裁剪与余额展示。
 
 ### Modified Capabilities
 
