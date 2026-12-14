@@ -25,8 +25,8 @@
 - [x] 3.1 运行 `openspec validate cloud-model-gateway --strict`；验证：无 error 与 warning。
 - [x] 3.2 运行 `pnpm test:e2e`，保留原始输出与 `test-results/` 证据；验证：37 条用例全部通过。
 - [x] 3.3 核对测试数据清理：`GET /canvases?project_id=61` 无本次 `e2e-` 前缀残留，`GET /files?store_name=e2e-&pageSize=200` 无本次上传文件；验证：两个接口均返回空列表。
-- [ ] 3.4 逐项勾选 `tasks.md` 并按阶段提交 git；验证：`git status` 干净、提交只含本 change 涉及文件，回报 commit hash。
-- [ ] 3.5 填写本文末尾「## 未验证事项」，把未完成或未自动验证的内容与原因逐条写入；验证：该节存在且与聊天回报一致。
+- [x] 3.4 逐项勾选 `tasks.md` 并按阶段提交 git；验证：实现提交 `e95ac57`，提交只含本 change 涉及文件。
+- [x] 3.5 填写本文末尾「## 未验证事项」，把未完成或未自动验证的内容与原因逐条写入；验证：该节存在且与聊天回报一致。
 
 ## Workflow follow-up
 
