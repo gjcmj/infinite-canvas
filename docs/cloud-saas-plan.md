@@ -27,7 +27,7 @@
 | 1 | `cloud-auth-identity` | 已归档 | 云端入口、上下文、只读加载、可见范围 |
 | 2 | `cloud-canvas-store` | 已归档 | 画布保存、保存节奏、失败提示、非创建者只读 |
 | 3 | `cloud-media-files` | 已归档 | 媒体上传与对象键、按需换链、本地缓存 |
-| 4 | `cloud-canvas-surface` | 待开始 | 画布内与配置面板裁剪 |
+| 4 | `cloud-canvas-surface` | 已归档 | 画布内与配置面板裁剪、音频节点不可用、只读插件面板 |
 | 5 | `cloud-model-gateway` | 待开始 | 网关渠道、模型清单、余额 |
 | 6 | `cloud-asset-library-scope` | 待开始 | 资产库按项目分组 |
 
@@ -54,8 +54,9 @@
 - 不包含：预签名地址的持久化（地址有时效，只能按需申请）
 - 依赖：`POST /files/upload`、`POST /files/urls`
 
-### 4. `cloud-canvas-surface`
+### 4. `cloud-canvas-surface`（已归档）
 
+- 归档：`openspec/changes/archive/2026-12-14-cloud-canvas-surface`（主 specs 新增 `cloud-canvas-surface` 9 条 requirement，`cloud-entry` 修改 1 条）
 - 范围：画布内入口裁剪（隐藏「主页」「我的画布」「导出当前画布」与右上角 Agent）、配置面板页签裁剪、音频节点不可建立
 - 不包含：功能删除；本地版仍需完整保留
 - 依赖：无后端依赖
@@ -205,6 +206,12 @@
 | `cloud-media-files` | 缓存参与存储统计、删除画布后缓存保留 | 委托既有统计与存储实现 | 视第 4 个 change 的存储视图决策再定 |
 | `cloud-media-files` | 后端拒绝（如超大文件）的提示 | 未构造大文件 | 用超过大小上限的文件构造 |
 | `cloud-media-files` | 未执行构建 | 项目约定不跑构建 | 发版前由用户执行 |
+| `cloud-canvas-surface` | 画布素材选择器（`asset-picker-modal`）的音频筛选与插入拒绝 | e2e 只覆盖素材面板与插件命令拦截 | 可补一条选择器用例 |
+| `cloud-canvas-surface` | 拖入音频文件的手势 | e2e 用媒体选择器上传验证拒绝 | 补一条拖入用例（`DataTransfer` 构造） |
+| `cloud-canvas-surface` | 云端音频节点生成面板与上传/替换入口 | 云端不存在音频节点，判定为防御性 | 不构造非法节点；已知不测 |
+| `cloud-canvas-surface` | 媒体选择器 `accept` 属性未直接断言 | Playwright `filechooser` 可绕过 `accept` | 拒绝逻辑已由导入命令覆盖，属性断言可选 |
+| `cloud-canvas-surface` | 第三方插件面板只读包装仅覆盖原生表单控件 | `fieldset disabled` 对自定义 `div` 点击与 Portal 控件无效 | 已知限制；写操作仍由会话层阻断 |
+| `cloud-canvas-surface` | 类型检查：`workbench` 26 条历史错误；未执行构建 | 改动文件未新增错误（`canvas-session` 4 条、`node-registry` 1 条保持不变） | 发版前统一执行构建 |
 
 ### 类型检查处理规则
 
