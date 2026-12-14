@@ -295,3 +295,44 @@ test("云端网关按状态提示余额不足与上游故障", async ({ page, co
         await deleteCanvas(context, canvasId, seed.jsonFileId);
     }
 });
+
+async function readCanvasDocument(context: BrowserContext, canvasId: string) {
+    const response = await context.request.get(cloudBase + "/canvases?project_id=" + projectId + "&pageSize=200");
+    const body = (await response.json()) as CloudEnvelope<{ list: CanvasItem[] }>;
+    const item = body.data.list.find((entry) => entry.canvasId === canvasId);
+    if (!item?.jsonUrl) throw new Error("未找到画布 " + canvasId + " 的 JSON 地址");
+    return (await context.request.get(item.jsonUrl)).json() as Promise<{ nodes?: Array<{ id: string; metadata?: { content?: string } }> }>;
+}
+
+// 成功路径需要后端上游可用；当前网关对合法模型返回 nginx 504（约 3 秒返回，属上游连接失败），
+// 因此默认跳过，待后端修复后用 CLOUD_REAL_GENERATION=1 开启。
+test("真实网关文本生成成功并写回画布", async ({ page, context }) => {
+    test.skip(!process.env.CLOUD_REAL_GENERATION, "未设置 CLOUD_REAL_GENERATION，跳过真实生成");
+    test.setTimeout(180_000);
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = "e2e-gateway-real-" + Date.now();
+    const seed = await seedCanvas(context, canvasId, documentWithGraph([textNode("real-1", 320, 200)]), "e2e-真实文本生成");
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await page.locator('[data-node-id="real-1"]').click();
+        const panel = page.locator('[data-node-panel="real-1"]');
+        await expect(panel).toBeVisible({ timeout: 20_000 });
+        await panel.locator('[contenteditable="true"]').click();
+        await page.keyboard.type("用一句话介绍无限画布");
+        const request = page.waitForResponse((response) => response.url().includes("/general/v1/responses") && response.request().method() === "POST", { timeout: 120_000 });
+        await panel.getByRole("button", { name: "生成" }).click();
+        const response = await request;
+        expect(response.status()).toBe(200);
+        await expect.poll(async () => {
+            const document = await readCanvasDocument(context, canvasId);
+            return (document.nodes?.find((node) => node.id === "real-1")?.metadata?.content ?? "").trim().length;
+        }, { timeout: 120_000, intervals: [3000] }).toBeGreaterThan(0);
+        const generated = (await readCanvasDocument(context, canvasId)).nodes?.find((node) => node.id === "real-1")?.metadata?.content ?? "";
+        expect(generated).not.toBe("用一句话介绍无限画布");
+        await page.screenshot({ path: "test-results/cloud-gateway-real-text.png", fullPage: false });
+    } finally {
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
