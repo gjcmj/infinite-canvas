@@ -38,7 +38,7 @@ export function registerCanvasCreationMenus(session: CanvasSession, getCanvasCen
                     const definition = getNodeDefinition(choice.type);
                     if (!definition) return [];
                     return [{
-                        id: `create:${choice.type}`, type: "action", title: choice.title, icon: choice.icon, description: choice.description, hidden: choice.showInCreateMenu === false,
+                        id: `create:${choice.type}`, type: "action", title: choice.title, icon: choice.icon, description: choice.description, hidden: definition.showInCreateMenu === false,
                         run: () => {
                             if (getNodeDefinition(choice.type) !== definition) throw new PluginError("PLUGIN_INACTIVE");
                             return ctx.commands.execute(nodeCreate, { type: choice.type, position: position === null ? { ...getCanvasCenter() } : { ...position }, connection }, { scope: canvas.scope });

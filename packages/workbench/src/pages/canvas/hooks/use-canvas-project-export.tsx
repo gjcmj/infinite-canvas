@@ -7,6 +7,7 @@ import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { hostActions } from "@workbench/lib/canvas/host-actions";
 import { registerCanvasProjectExport } from "@workbench/lib/canvas/project-export";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 export function registerCanvasProjectExportView(session: CanvasSession, feedback: Pick<typeof toast, "loading" | "success" | "error" | "dismiss"> = toast) {
     const releaseCommand = registerCanvasProjectExport(session);
@@ -17,6 +18,7 @@ export function registerCanvasProjectExportView(session: CanvasSession, feedback
             locations: ["canvas.projectMenu"],
             transform: ({ ctx, canvas, target, items }) => {
                 if (target.location !== "canvas.projectMenu" || session.signal.aborted || canvas.projectId !== session.projectId) return items;
+                if (isCloudMode()) return items;
                 const next = [...items];
                 const index = next.findIndex((item) => item.id === "builtin:history:separator");
                 next.splice(index < 0 ? next.length : index, 0, {

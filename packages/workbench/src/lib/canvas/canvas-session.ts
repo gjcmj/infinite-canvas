@@ -4,8 +4,9 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { applyOps, canvasDocumentOpSchema, type CanvasDocumentOp } from "@infinite-canvas/shared/canvas/ops/apply";
 import { uploadExternalCanvasMedia } from "./canvas-session-media";
-import type { CanvasGraph } from "@infinite-canvas/shared/canvas/schema/canvas";
+import { CanvasNodeType, type CanvasGraph } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { PluginError } from "@infinite-canvas/shared/plugins";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { readonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
 import type { CanvasChangeSource, CanvasSelection, CanvasSnapshot, CanvasViewport, CanvasSessionEvents, CanvasTransactionOptions, CanvasSession as PublicCanvasSession } from "@infinite-canvas/plugin-sdk";
 import type { CanvasProject, CanvasSaveReceipt, CanvasStore } from "@workbench/stores/canvas/use-canvas-store";
@@ -55,6 +56,16 @@ export class CanvasSession implements PublicCanvasSession {
 
     private assertActive() {
         if (this.signal.aborted || !this.options.store.openProject(this.projectId)) throw new PluginError("PLUGIN_PROJECT_CHANGED");
+    }
+
+    /** 云端不存在音频节点；新增节点的文档操作统一在这里拒绝，避免只靠界面隐藏。 */
+    private assertAudioInsertion(ops: CanvasDocumentOp[], graph: CanvasGraph) {
+        if (!isCloudMode()) return;
+        const known = new Set(graph.nodes.map((node) => node.id));
+        for (const op of ops) {
+            if (op.type === "add_node" && op.node.type === CanvasNodeType.Audio) throw new PluginError("CLOUD_AUDIO_UNSUPPORTED");
+            if (op.type === "replace_graph" && op.graph.nodes.some((node) => node.type === CanvasNodeType.Audio && !known.has(node.id))) throw new PluginError("CLOUD_AUDIO_UNSUPPORTED");
+        }
     }
 
     getSnapshot = () => { this.assertActive(); return this.snapshot; };
@@ -151,6 +162,7 @@ export class CanvasSession implements PublicCanvasSession {
     private prepare(ops: CanvasDocumentOp[]) {
         this.assertActive();
         const operations = z.array(canvasDocumentOpSchema).parse(ops);
+        this.assertAudioInsertion(operations, this.document);
         const graph = applyOps(this.document, operations);
         const removed = new Set<string>();
         for (const op of operations) {
@@ -179,7 +191,9 @@ export class CanvasSession implements PublicCanvasSession {
     /** 宿主媒体结果、排序等完整更新仍经过同一纯文档操作。 */
     updateDocument(updater: (graph: CanvasGraph) => CanvasGraph, options: TransactionOptions & { history?: boolean }) {
         this.assertActive();
-        const graph = applyOps(this.document, [{ type: "replace_graph", graph: updater(this.document) }]);
+        const operation = { type: "replace_graph" as const, graph: updater(this.document) };
+        this.assertAudioInsertion([operation], this.document);
+        const graph = applyOps(this.document, [operation]);
         return this.commit(graph, options, options.history !== false);
     }
 

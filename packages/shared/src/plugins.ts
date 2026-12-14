@@ -124,6 +124,7 @@ export const pluginErrorMessages = {
     CLOUD_MEDIA_FORBIDDEN: "当前账号没有该团队的媒体权限。",
     CLOUD_MEDIA_REJECTED: "媒体文件未被云端接受，请检查文件大小后重试。",
     CLOUD_MEDIA_READ_FAILED: "媒体暂时无法读取，请重试。",
+    CLOUD_AUDIO_UNSUPPORTED: "云端画布暂不支持音频，请改用图片或视频。",
 } as const;
 
 export type PluginErrorCode = keyof typeof pluginErrorMessages;

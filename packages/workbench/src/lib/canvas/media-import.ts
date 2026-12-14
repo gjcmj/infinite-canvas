@@ -8,8 +8,8 @@ import { PluginError } from "@infinite-canvas/shared/plugins";
 import type { CanvasGenerationRequest } from "@workbench/lib/canvas/node-generation-state";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { storage } from "@workbench/services/storage/runtime";
 import { uploadCanvasMediaFile } from "@workbench/services/file-storage";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { isAudioFile } from "./canvas-generation-helpers";
@@ -34,12 +34,18 @@ export function registerCanvasMediaImport(session: CanvasSession, requests: Map<
         run: async ({ position, nodeId, sourceNodeId, files: input }, context) => {
             const anchorId = sourceNodeId ?? nodeId;
             const original = target(anchorId, context);
-            const files = input.filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/") || isAudioFile(file));
-            if (!files.length) throw new PluginError("PLUGIN_NOT_FOUND");
             const canvas = context.canvas!;
+            const cloud = isCloudMode();
+            const files = input.filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/") || (!cloud && isAudioFile(file)));
+            const rejectedAudio = cloud && input.some(isAudioFile);
+            if (rejectedAudio) toast.warning("云端画布暂不支持音频，请改用图片或视频。", workbenchMessageOptions.warning);
+            if (!files.length) {
+                if (rejectedAudio) return canvas.getSnapshot();
+                throw new PluginError("PLUGIN_NOT_FOUND");
+            }
             const controller = new AbortController();
             const signal = AbortSignal.any([context.signal, session.signal, controller.signal]);
-            const uploading = storage.kind === "cloud";
+            const uploading = cloud;
             if (uploading) toast.loading("正在上传媒体…", { ...workbenchMessageOptions.info, id: "cloud-media-upload" });
             const unsubscribe = anchorId === undefined ? undefined : session.on("document.committed", (event) => {
                 if (event.removedNodeIds?.includes(anchorId) || session.getSnapshot().nodes.find((node) => node.id === anchorId)?.type !== original?.type) controller.abort(new PluginError("PLUGIN_NOT_FOUND"));

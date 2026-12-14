@@ -11,6 +11,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { network } from "@workbench/services/network/runtime";
 import { exportAppConfig, importAppConfig } from "@workbench/services/config-file";
 import { workspaceConfigWrites } from "@workbench/stores/use-workspace-config-store";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { getModelConfigIssue, modelOptionLabel, useConfigStore, channelWrites } from "@workbench/stores/use-config-store";
 import { listCallScripts, useCallScriptStore } from "@workbench/stores/use-call-script-store";
 import { ConfigAppearance } from "./config-appearance";
@@ -45,8 +46,9 @@ function AppConfigPanel() {
     const config = useConfigStore((state) => state.config);
     const configModel = useConfigStore((state) => state.configModel);
     usePluginStore((state) => state.revision);
+    const cloud = isCloudMode();
     const appearanceEmpty = !pluginRegistry.query(themes, applicationBinding).length && !pluginRegistry.query(layouts, applicationBinding).length;
-    const appTabs = allTabs.filter((tab) => tab.id !== "builtin:appearance" || !appearanceEmpty);
+    const appTabs = allTabs.filter((tab) => tab.id !== "builtin:appearance" || !appearanceEmpty).filter((tab) => !cloud || ["builtin:channels", "builtin:appearance", "builtin:preferences"].includes(tab.id));
     const current = appTabs.find((tab) => tab.id === selection.tab) ?? appTabs[0];
     const activeId = current.id;
     useLayoutEffect(() => {
@@ -102,7 +104,7 @@ function AppConfigPanel() {
                     {tab.icon}<span className="sr-only sm:not-sr-only">{tab.title}</span>
                 </Tabs.Trigger>)}
             </Tabs.List>
-            <div className="mt-4 shrink-0 border-t border-(--channel-line) pt-3">
+            {!cloud && <div className="mt-4 shrink-0 border-t border-(--channel-line) pt-3">
                 <div className="grid grid-cols-2 sm:gap-1">
                     <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:px-2" title="导入配置" aria-label="导入配置" onClick={() => configInputRef.current?.click()}><Upload aria-hidden className="size-4" /><span className="hidden sm:inline">导入</span></Button>
                     <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:px-2" title="导出配置" aria-label="导出配置" onClick={() => {
@@ -110,7 +112,7 @@ function AppConfigPanel() {
                     }}><Download aria-hidden className="size-4" /><span className="hidden sm:inline">导出</span></Button>
                 </div>
                 <p className="m-0 hidden pt-2 text-center text-xs leading-5 whitespace-nowrap text-(--channel-tertiary) sm:block">含密钥，请妥善保管</p>
-            </div>
+            </div>}
         </div>
         <Tabs.Content key={activeId} value={activeId} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             {current.page ? <>

@@ -9,6 +9,7 @@ import { executeCommand } from "@workbench/lib/plugins/commands";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { ensureCanvasMediaKey } from "./canvas-session-media";
 import { storage } from "@workbench/services/storage/runtime";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { createCanvasNode } from "./canvas-node-factory";
 import { fitNodeSize } from "./canvas-node-size";
 import type { CanvasSession } from "./canvas-session";
@@ -20,6 +21,7 @@ export function registerCanvasAssetInsert(session: CanvasSession) {
         run: async ({ asset, position }, context) => {
             context.signal.throwIfAborted();
             if (session.signal.aborted || context.canvas?.projectId !== session.projectId) throw new PluginError("PLUGIN_PROJECT_CHANGED");
+            if (asset.kind === "audio" && isCloudMode()) throw new PluginError("CLOUD_AUDIO_UNSUPPORTED");
             const canvas = context.canvas;
             const signal = AbortSignal.any([context.signal, session.signal]);
             let node: CanvasNodeData;

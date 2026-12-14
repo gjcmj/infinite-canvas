@@ -19,6 +19,7 @@ import { useAssetStore, type Asset } from "@workbench/stores/use-asset-store";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFolder, folderChildren, folderPath } from "@workbench/lib/asset-folders";
 import { defaultAssetFolderId } from "@infinite-canvas/shared/sync-records";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTab["Content"]>) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
@@ -30,7 +31,9 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
     const [uploading, setUploading] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const query = keyword.trim().toLowerCase();
-    const counts = useMemo(() => assetFolderTreeCounts(assets, folders), [assets, folders]);
+    const cloud = isCloudMode();
+    const visibleAssets = useMemo(() => cloud ? assets.filter((asset) => asset.kind !== "audio") : assets, [assets, cloud]);
+    const counts = useMemo(() => assetFolderTreeCounts(visibleAssets, folders), [visibleAssets, folders]);
     const breadcrumb = useMemo(() => folderId === allAssetsFolderId ? [] : folderPath(folders, folderId), [folderId, folders]);
     useEffect(() => {
         if (folderId !== allAssetsFolderId && folderId !== defaultAssetFolderId && !folders.some((folder) => folder.id === folderId)) setFolderId(allAssetsFolderId);
@@ -43,10 +46,10 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
     }, [folders, folderId, query]);
     const filtered = useMemo(() => {
         const source = folderId === allAssetsFolderId
-            ? (query ? assets : [])
-            : assets.filter((asset) => assetFolderId(asset, folders) === folderId);
+            ? (query ? visibleAssets : [])
+            : visibleAssets.filter((asset) => assetFolderId(asset, folders) === folderId);
         return source.filter((asset) => !query || asset.title.toLowerCase().includes(query));
-    }, [assets, folders, folderId, query]);
+    }, [visibleAssets, folders, folderId, query]);
     const openFolder = (id: string) => {
         setFolderId(id);
         setKeyword("");
@@ -62,7 +65,7 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
                 for (const file of files) {
                     ctx.signal.throwIfAborted();
                     const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : null;
-                    if (!kind) continue;
+                    if (!kind || (cloud && kind === "audio")) continue;
                     await saveMediaAsset(file, kind, { title: file.name || assetKindLabels[kind], folderId: folderId === allAssetsFolderId ? undefined : folderId }, ctx.signal);
                     count += 1;
                 }
@@ -70,7 +73,7 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
             });
             if (ctx.signal.aborted) return;
             if (added) toast.success(`已添加 ${added} 个资产`, workbenchMessageOptions.success);
-            else toast.warning("仅支持图片、视频或音频文件", workbenchMessageOptions.warning);
+            else toast.warning(cloud ? "云端画布暂不支持音频，请改用图片或视频。" : "仅支持图片、视频或音频文件", workbenchMessageOptions.warning);
         } catch (error) {
             if (!ctx.signal.aborted) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error);
         } finally {
@@ -91,7 +94,7 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
         <div className="flex items-center gap-2 px-3 pb-2 pt-1">
             <SidePanelSearch placeholder="搜索资产" value={keyword} onChange={setKeyword} />
             <button type="button" disabled={uploading} onClick={() => { if (!ctx.signal.aborted) fileInputRef.current?.click(); }} className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white/10" style={{ color: theme.node.text }}><Plus className="size-3.5" />添加</button>
-            <input ref={fileInputRef} type="file" accept="image/*,video/*,audio/*" multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
+            <input ref={fileInputRef} type="file" accept={cloud ? "image/*,video/*" : "image/*,video/*,audio/*"} multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             {folderId !== allAssetsFolderId ? <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1 pt-0.5 text-[11px] opacity-70">

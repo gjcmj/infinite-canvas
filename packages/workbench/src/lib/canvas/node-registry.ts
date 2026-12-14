@@ -2,6 +2,7 @@ import { canvasNeighbors, canvasNodeIndex } from "./graph-index";
 import { create } from "zustand";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 
+import { CanvasNodeType } from "@infinite-canvas/shared/canvas/schema/canvas";
 import type { CanvasNodeContext, CanvasNodeDefinition, CanvasNodeToolbarItem, ReadonlyCanvasNode } from "@infinite-canvas/plugin-sdk";
 import { readonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
 import { canvasApply, nodes, nodeAppearanceSchema, nodeResources, nodeResourceSchema, nodeTools, resolvedNodeToolSchema } from "@infinite-canvas/plugin-sdk/builtin";
@@ -9,6 +10,7 @@ import type { RegisteredContribution, ScopeBinding } from "@infinite-canvas/plug
 import { capabilityCallers } from "@workbench/lib/plugins/capability-caller";
 import { builtinPlugin, pluginRegistry } from "@workbench/lib/plugins/registry";
 import { bindCanvasScope, getPluginContext, getPluginContributions, pluginProjectBinding, runPluginCallback } from "@workbench/lib/plugins/runtime";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 const definitions = new WeakMap<RegisteredContribution<CanvasNodeDefinition>, CanvasNodeDefinition>();
 
@@ -39,6 +41,7 @@ function definitionFor(entry: RegisteredContribution<CanvasNodeDefinition>): Can
     };
     const definition = {
         ...def,
+        showInCreateMenu: def.type === CanvasNodeType.Audio && isCloudMode() ? false : def.showInCreateMenu,
         defaultSize: { ...def.defaultSize },
         defaultMetadata: def.defaultMetadata && structuredClone(def.defaultMetadata),
         forceInteractive: forceInteractive && ((node) => invoke("forceInteractive", () => forceInteractive(readonlySnapshot(node)))),

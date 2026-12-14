@@ -15,6 +15,7 @@ import { getImagePreviewRevision, loadImagePreview, subscribeImagePreviews } fro
 import { assetCoverUrl, useAssetStore, type Asset } from "@workbench/stores/use-asset-store";
 import { toCanvasAssetInput } from "@workbench/lib/asset-utils";
 import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFolder, folderChildren, folderPath } from "@workbench/lib/asset-folders";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 type Props = {
     open: boolean;
@@ -70,7 +71,7 @@ export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Prop
 
 const PAGE_SIZE = 8;
 
-const kindOptions = ["all", "text", "image", "video", "audio"];
+
 
 function PickerCard({ asset, onPick }: { asset: Asset; onPick: PickAsset }) {
     const [failed, setFailed] = useState<string>();
@@ -107,8 +108,9 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
     const [kindFilter, setKindFilter] = useState("all");
     const [folder, setFolder] = useState<string>(allAssetsFolderId);
     const [page, setPage] = useState(1);
-
-    const valid = useMemo(() => assets.filter((asset) => asset.kind === "text" || asset.kind === "image" || asset.kind === "video" || asset.kind === "audio"), [assets]);
+    const cloud = isCloudMode();
+    const kindOptions = cloud ? ["all", "text", "image", "video"] : ["all", "text", "image", "video", "audio"];
+    const valid = useMemo(() => assets.filter((asset) => asset.kind === "text" || asset.kind === "image" || asset.kind === "video" || (!cloud && asset.kind === "audio")), [assets, cloud]);
     const counts = useMemo(() => assetFolderTreeCounts(valid, folders), [valid, folders]);
     const breadcrumb = useMemo(() => folder === allAssetsFolderId ? [] : folderPath(folders, folder), [folder, folders]);
     const visibleFolders = useMemo(() => {

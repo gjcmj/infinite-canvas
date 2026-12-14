@@ -8,10 +8,11 @@ import type { ModelCapability } from "@infinite-canvas/shared/models";
 import { ModelPicker } from "@workbench/components/model-picker";
 import { generationOptionCatalog, normalizeGenerationOptions, type GenerationOptionCategory } from "@workbench/lib/generation-options";
 import { useConfigStore } from "@workbench/stores/use-config-store";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import styles from "./app-config-modal.module.css";
 import { SettingsNetworkSwitch } from "./settings-network-controls";
 
-const modelGroups: { capability: ModelCapability; modelKey: "imageModel" | "videoModel" | "textModel" | "audioModel"; label: string }[] = [
+const audioModelGroups: { capability: ModelCapability; modelKey: "imageModel" | "videoModel" | "textModel" | "audioModel"; label: string }[] = [
     { capability: "image", modelKey: "imageModel", label: "默认生图模型" },
     { capability: "video", modelKey: "videoModel", label: "默认视频模型" },
     { capability: "text", modelKey: "textModel", label: "默认文本模型" },
@@ -22,6 +23,9 @@ export function ConfigPreferences() {
     const sectionId = useId();
     const config = useConfigStore((state) => state.config);
     const updateConfig = useConfigStore((state) => state.updateConfig);
+    const cloud = isCloudMode();
+    const modelGroups = cloud ? audioModelGroups.filter((group) => group.capability !== "audio") : audioModelGroups;
+    const optionCategories = (Object.keys(generationOptionCatalog) as GenerationOptionCategory[]).filter((category) => !cloud || !["audioVoice", "audioFormat", "audioSpeed"].includes(category));
     const options = normalizeGenerationOptions(config.generationOptions);
     const updateOptions = (category: GenerationOptionCategory, next: (typeof options)[GenerationOptionCategory]) => updateConfig("generationOptions", { ...options, [category]: next });
     const toggleOption = (category: GenerationOptionCategory, value: string) => {
@@ -59,7 +63,7 @@ export function ConfigPreferences() {
             <h3 id={`${sectionId}-options`} className="mb-1 text-sm font-semibold">生成可选项</h3>
             <p className="mb-4 text-sm leading-[22px] text-(--channel-tertiary)">决定创作页和画布参数弹窗里出现哪些选项；具体使用哪一个仍在参数弹窗里选择。点击标签即可添加或移除，至少保留一个。</p>
             <div className={`${styles.channels} grid gap-x-8 gap-y-6 md:grid-cols-2`}>
-                {(Object.keys(generationOptionCatalog) as GenerationOptionCategory[]).map((category) => <OptionCategoryEditor
+                {optionCategories.map((category) => <OptionCategoryEditor
                     key={category}
                     label={generationOptionCatalog[category].label}
                     options={options[category]}

@@ -6,6 +6,7 @@ import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { hostActions, runNodeCommand } from "@workbench/lib/canvas/host-actions";
 import { hasNodeMedia } from "@workbench/lib/media-source";
 import { models } from "@workbench/services/api/models/runtime";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 export function registerBuiltinMediaTools() {
     const disposers = [CanvasNodeType.Video, CanvasNodeType.Audio].flatMap((kind) => {
@@ -25,7 +26,7 @@ export function registerBuiltinMediaTools() {
         tools.push(["download", (ctx) => hasNodeMedia(ctx.node)
             ? { title: kind === CanvasNodeType.Audio ? "下载音频" : "下载视频", label: "下载", icon: <Download className="size-4" />, run: () => hostActions.nodeDownloadResource({ nodeId: ctx.node.id }) } : null]);
         const name = kind === CanvasNodeType.Audio ? "音频" : "视频";
-        tools.push(["replace", (ctx) => ({ title: `${hasNodeMedia(ctx.node) ? "替换" : "上传"}${name}`, label: `${hasNodeMedia(ctx.node) ? "替换" : "上传"}${name}`, icon: kind === CanvasNodeType.Audio ? <Music2 className="size-4" /> : <Video className="size-4" />, run: () => hostActions.canvasOpenMediaPicker({ nodeId: ctx.node.id }) })]);
+        tools.push(["replace", (ctx) => kind === CanvasNodeType.Audio && isCloudMode() ? null : ({ title: `${hasNodeMedia(ctx.node) ? "替换" : "上传"}${name}`, label: `${hasNodeMedia(ctx.node) ? "替换" : "上传"}${name}`, icon: kind === CanvasNodeType.Audio ? <Music2 className="size-4" /> : <Video className="size-4" />, run: () => hostActions.canvasOpenMediaPicker({ nodeId: ctx.node.id }) })]);
         return tools.map(([id, resolve]) => builtinPlugin.extensions.contribute(nodeTools, {
             id: `builtin:${kind}-${id}`,
             value: { resolve: (ctx) => ctx.node.type === kind ? resolve(ctx) : null },

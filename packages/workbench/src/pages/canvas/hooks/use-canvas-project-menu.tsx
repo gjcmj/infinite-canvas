@@ -8,6 +8,7 @@ import { canvasUndo, canvasRedo, menus } from "@infinite-canvas/plugin-sdk/built
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 export function registerCanvasProjectMenu(session: CanvasSession, navigate: NavigateFunction, feedback: Pick<typeof toast, "error"> = toast) {
     let active = true;
@@ -25,9 +26,10 @@ export function registerCanvasProjectMenu(session: CanvasSession, navigate: Navi
                     if (!active || ctx.signal.aborted || canvas.signal.aborted || session.signal.aborted || error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code)) return;
                     feedback.error(text, workbenchMessageOptions.error);
                 };
+                const cloud = isCloudMode();
                 const defaults: PluginMenuItem[] = [
-                    { id: "builtin:home", type: "action", icon: <Home />, title: "主页", run: () => navigate("/") },
-                    { id: "builtin:projects", type: "action", icon: <Images />, title: "我的画布", run: () => navigate("/canvas") },
+                    { id: "builtin:home", type: "action", icon: <Home />, title: "主页", hidden: cloud, run: () => navigate("/") },
+                    { id: "builtin:projects", type: "action", icon: <Images />, title: "我的画布", hidden: cloud, run: () => navigate("/canvas") },
                     { id: "builtin:project:separator", type: "separator" },
                     { id: "builtin:history:separator", type: "separator" },
                     {

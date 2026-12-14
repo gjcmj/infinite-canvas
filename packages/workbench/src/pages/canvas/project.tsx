@@ -74,6 +74,7 @@ import {
     resetInterruptedGeneration,
 } from "@workbench/lib/canvas/canvas-generation-helpers";
 import { getNodeDefinition, useNodeRegistryVersion } from "@workbench/lib/canvas/node-registry";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { registerBuiltinNodes } from "@workbench/components/canvas/nodes/builtin-nodes";
 import { CanvasRefreshShell } from "@workbench/components/canvas/canvas-refresh-shell";
 import { ConnectionCreateMenu, NodeCreateMenu, type PendingConnectionCreate } from "@workbench/components/canvas/canvas-create-menus";
@@ -1059,9 +1060,10 @@ function InfiniteCanvasPage({ project, session, readOnly }: { project: CanvasPro
         (event: ReactDragEvent<HTMLDivElement>) => {
             event.preventDefault();
             if (readOnly) return;
-            const files = Array.from(event.dataTransfer.files).filter(
-                (item) => item.type.startsWith("image/") || item.type.startsWith("video/") || isAudioFile(item),
-            );
+            const dropped = Array.from(event.dataTransfer.files);
+            const cloud = isCloudMode();
+            const files = dropped.filter((item) => item.type.startsWith("image/") || item.type.startsWith("video/") || (!cloud && isAudioFile(item)));
+            if (cloud && dropped.some(isAudioFile)) toast.warning("云端画布暂不支持音频，请改用图片或视频。", workbenchMessageOptions.warning);
             if (!files.length) return;
 
             const position = screenToCanvas(event.clientX, event.clientY);

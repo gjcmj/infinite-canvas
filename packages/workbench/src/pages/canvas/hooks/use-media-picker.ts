@@ -8,6 +8,7 @@ import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { bindHostActions } from "@workbench/lib/canvas/host-actions";
 import { registerChangedCanvasAssets } from "@workbench/lib/canvas/register-canvas-asset";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 export function registerMediaPicker(session: CanvasSession, reportError: (message: string) => void, getPosition: () => Position) {
     const active = new Set<() => void>();
@@ -22,7 +23,7 @@ export function registerMediaPicker(session: CanvasSession, reportError: (messag
             const input = document.createElement("input");
             input.type = "file";
             input.multiple = true;
-            input.accept = "image/*,video/*,audio/mpeg,audio/wav,audio/x-wav,.mp3,.wav";
+            input.accept = isCloudMode() ? "image/*,video/*" : "image/*,video/*,audio/mpeg,audio/wav,audio/x-wav,.mp3,.wav";
             input.hidden = true;
             const removeInput = () => {
                 input.removeEventListener("change", select);

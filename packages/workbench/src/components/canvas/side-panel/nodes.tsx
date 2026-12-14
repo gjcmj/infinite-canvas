@@ -15,6 +15,7 @@ import { loadImagePreview, previewUrlFor, subscribeImagePreviews, getImagePrevie
 import { useCanvasSidePanelStore } from "@workbench/stores/use-canvas-side-panel-store";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { hostActions } from "@workbench/lib/canvas/host-actions";
+import { isCloudMode } from "@workbench/services/cloud/session";
 
 const NODE_TYPE_ICON: Record<string, typeof Square> = {
     [CanvasNodeType.Image]: ImageIcon,
@@ -33,6 +34,7 @@ function nodePreviewText(node: ReadonlyCanvasNode) {
 
 export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab["Content"]>) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const filters = isCloudMode() ? nodeFilters.filter(([value]) => value !== CanvasNodeType.Audio) : nodeFilters;
     const canvas = useMemo(() => ctx.canvas(), [ctx]);
     const snapshot = useSyncExternalStore(canvas.subscribe, canvas.getSnapshot);
     const nodes = snapshot.nodes;
@@ -134,7 +136,7 @@ export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab
             {selectMode ? null : <Select value={typeFilter} onValueChange={setTypeFilter}>
                 <SelectTrigger size="sm" aria-label="节点类型" className="h-6! w-20 border-0 bg-transparent px-1 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
                 <SelectContent position="popper" className="z-[1000]" style={{ background: theme.toolbar.panel, color: theme.node.text, borderColor: theme.toolbar.border }}>
-                    {nodeFilters.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                    {filters.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
                 </SelectContent>
             </Select>}
             <button type="button" onClick={() => setNodeViewMode(nodeViewMode === "grid" ? "list" : "grid")} className="flex shrink-0 items-center rounded-md px-1.5 py-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10" title={nodeViewMode === "grid" ? "切换为列表" : "切换为缩略图"} aria-label={nodeViewMode === "grid" ? "切换为列表" : "切换为缩略图"}>

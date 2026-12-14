@@ -1,3 +1,5 @@
+import { storage } from "@workbench/services/storage/runtime";
+
 /** 启动时解析出的云端会话上下文，供路由与页面读取。 */
 export type CloudSession = { groupId: number; projectId: number; canvasId: string | null; isOwner: boolean };
 
@@ -12,6 +14,11 @@ export function setCloudSession(session: CloudSession) {
 
 export function getCloudSession(): CloudSession | null {
     return current;
+}
+
+/** 当前页面是否为云端模式；本地浏览器与 CLI/Desktop 都不走云端存储。 */
+export function isCloudMode() {
+    return storage?.kind === "cloud";
 }
 
 /** 非创建者只能查看；本地模式没有云端会话，不进入只读。 */

@@ -7,7 +7,8 @@ import { buildNodeContext } from "@workbench/lib/canvas/plugin-node-context";
 import { getNodeDefinition, getNodePluginId, resolveNodeTools } from "@workbench/lib/canvas/node-registry";
 import { setPluginCanvas } from "@workbench/lib/plugins/runtime";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
-import type { CanvasNodeDefinition, CanvasNodeToolbarItem, CanvasPluginHost } from "@infinite-canvas/plugin-sdk";
+import { isCloudMode } from "@workbench/services/cloud/session";
+import type { CanvasNodeContext, CanvasNodeDefinition, CanvasNodeToolbarItem, CanvasPluginHost } from "@infinite-canvas/plugin-sdk";
 import type { CanvasNodeData } from "@infinite-canvas/shared/canvas/schema/canvas";
 import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { CanvasNodePromptPanel } from "@workbench/components/canvas/canvas-node-prompt-panel";
@@ -92,6 +93,10 @@ function NodePanel({ node, definition, record, host, theme, onImageSettingsOpenC
     if (!binding || getNodeDefinition(node.type) !== definition) return null;
     const ctx = buildNodeContext({ ...host, closePanel: record.close }, node, theme, host.canvas.getSnapshot().viewport.k, false, binding);
     const Panel = definition.Panel;
+    if (!Panel && isCloudMode() && definition.useBuiltinPanel?.mode === "audio") return null;
+    const pluginPanel = Panel && getNodePluginId(node.type) !== "builtin" && ctx.readOnly
+        ? <ReadOnlyPluginPanel ctx={ctx} theme={theme} Panel={Panel} onClose={ctx.closePanel} />
+        : Panel ? <Panel ctx={ctx} onClose={ctx.closePanel} /> : null;
     if (Panel && definition.panelPresentation === "fullscreen") return <Dialog.Root open>
         <Dialog.Portal><Dialog.Content aria-describedby={undefined} data-canvas-shortcuts-ignore data-canvas-no-zoom className="fixed inset-0 z-50 bg-background text-foreground outline-none"
             onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
@@ -100,8 +105,20 @@ function NodePanel({ node, definition, record, host, theme, onImageSettingsOpenC
             onClick={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
             onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => event.preventDefault()}>
             <Dialog.Title className="sr-only">{definition.title}</Dialog.Title>
-            <Panel ctx={ctx} onClose={ctx.closePanel} />
+            {pluginPanel}
         </Dialog.Content></Dialog.Portal>
     </Dialog.Root>;
-    return Panel ? <Panel ctx={ctx} onClose={ctx.closePanel} /> : <CanvasNodePromptPanel ctx={ctx} mode={definition.useBuiltinPanel!.mode} onImageSettingsOpenChange={changeImageSettings} />;
+    return pluginPanel ?? <CanvasNodePromptPanel ctx={ctx} mode={definition.useBuiltinPanel!.mode} onImageSettingsOpenChange={changeImageSettings} />;
+}
+
+function ReadOnlyPluginPanel({ ctx, theme, Panel, onClose }: { ctx: CanvasNodeContext; theme: PluginHostParams["theme"]; Panel: NonNullable<CanvasNodeDefinition["Panel"]>; onClose: () => void }) {
+    return <div data-plugin-panel-readonly="true" className="flex min-w-0 flex-col gap-2">
+        <div role="status" className="flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}>
+            <span className="truncate">只读查看，面板内容不可编辑</span>
+            <button type="button" className="shrink-0 rounded px-2 py-0.5 text-xs hover:bg-black/5 dark:hover:bg-white/10" style={{ color: theme.node.text }} onClick={onClose}>关闭面板</button>
+        </div>
+        <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+            <Panel ctx={ctx} onClose={onClose} />
+        </fieldset>
+    </div>;
 }
