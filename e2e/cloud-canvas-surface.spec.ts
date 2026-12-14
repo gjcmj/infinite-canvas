@@ -188,9 +188,9 @@ test("只读画布的第三方插件面板被禁用且可关闭", async ({ page 
     await expect(page.locator('[data-probe-input="1"]')).toBeDisabled();
     await expect(page.locator('[data-probe-submit="1"]')).toBeDisabled();
     await expect(page.locator('[data-probe-audio="1"]')).toBeDisabled();
+    await page.screenshot({ path: "test-results/cloud-surface-plugin-readonly.png", fullPage: false });
     await readonly.getByRole("button", { name: "关闭面板" }).click();
     await expect(readonly).toHaveCount(0);
-    await page.screenshot({ path: "test-results/cloud-surface-plugin-readonly.png", fullPage: false });
 });
 
 test("测试项目没有残留的 e2e 画布", async ({ context }) => {
