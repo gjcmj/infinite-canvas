@@ -193,7 +193,9 @@
   - `POST /general/v1/images/generations`（model `Doubao-seedream-5.0-pro`，`output_format=jpeg`、`size=1024x1024`）→ **nginx 504**，约 **3.1 秒**
   - `POST /general/v1/videos`（model `Doubao-Seedance-2.0-pro`，`duration=4`、`720p`、`16:9`）→ **200 `queued`**，随后查询进入 `running`（progress 50）
   - `GET /general/v1/api/models` → **200**
-- **结论**：同步接口（文本、图片）不可用，异步接口（视频）与清单接口可用；3 秒返回 504 说明不是上游 150/165 秒超时，更像上游连接或网关转发失败。
+- **结论（已与后端确认）**：文本与图片是**同步**接口，网关/nginx 的代理时长配置过短（实测约 3 秒即返回 504 HTML），后端将调大该时长；异步的视频接口与清单接口不受影响。
+- **前端侧无需改超时**：云端请求没有设置更短的超时（只保留用户手动取消的 `AbortSignal`），因此 nginx 调大后前端能等到响应；e2e 的 `waitForResponse` 超时为 120 秒，足够覆盖数十秒的同步生成。
+- **复测条件**：后端确认最终代理时长（应与模型代理文档 7.4 的 150/165 秒上游超时、180 秒网关读超时对齐）。
 - **影响**：云端文本、图片、视频的**成功路径都无法验证**；`cloud-model-gateway` 只能归档为「实现与规格一致、成功路径待后端修复」。
 - **另需后端确认的契约点**：`/general/v1/api/models` 返回的 `id`（如 `doubao-seed-2-1-turbo-260628`）**不能**直接用于 `/responses` 的 `model`，只接受可读名（`Doubao-Seed-2.1-turbo`）；实现已按 `name` 处理，建议后端文档写明这一区别。
 - `/responses` 还要求 `project_id`（缺省返回 400 `missing_required_parameter`），前端已携带。
