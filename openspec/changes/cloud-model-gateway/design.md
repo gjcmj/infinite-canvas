@@ -39,7 +39,7 @@
 
 新增 `services/api/models/cloud.ts`，由 `startCloud` 注入，替换浏览器模型执行器：
 
-- 文本：取 `system` 消息为 `instructions`、最后一条用户文本为 `input`，`stream: false`；`reasoningEffort` 非 `auto` 时附带 `reasoning.effort`。响应 `output[].content[].text` 拼接后通过 `onEvent` 一次性推送完整文本。消息中的图片部分直接丢弃，只发文字，不因图片存在而失败。
+- 文本：取 `system` 消息为 `instructions`、最后一条用户文本为 `input`，`stream: false`；`reasoningEffort` 非 `auto` 时附带 `reasoning.effort`。响应 `output[].content[].text` 拼接后通过 `onEvent` 一次性推送完整文本。云端文本消息只有文本，按字符串拼接为 `input`。
 - 图片：`prompt`、`model`、`size`、`image`（参考素材优先用对象键，否则用可访问 URL）；`count > 1` 时使用 `sequential_image_generation: "auto"` 与 `max_images`；逐张下载 `data[].url` 为 data URL，交回既有画布上传与裁剪流程。不使用 `quality`/`background` 等网关未声明参数。
 - 视频：提交 `{ model, content, duration, resolution, ratio, group_id, project_id }`；文本一项，参考图统一 `reference_image`，参考视频 `reference_video`，参考音频 `reference_audio`；不发送首尾帧角色、`generate_audio`、`watermark`、像素尺寸。`ratio` 为 `auto` 时发 `adaptive`；分辨率 `480`/`720`/`1080` 发 `480p`/`720p`/`1080p`，其它值按 `2160` → `4k` 处理。查询 `GET /general/v1/videos/{id}`，`queued`/`running` → pending，`succeeded` → completed 并取 `content.video_url`，`failed` → failed 并带 `error.message`。
 - `fetchText`（Agent 用）在云端直接报不可用；云端已无 Agent 入口。
@@ -48,7 +48,7 @@
 
 ### 4. 云端文本节点隐藏参考内容
 
-`CanvasNodePromptPanel` 在云端且 `mode === "text"` 时不渲染 `CanvasNodeReferenceBar`，画布内浮动面板与「放大编辑」弹窗都适用；同时把 `canUseReferences` 视为 `false`，生成按钮只按提示词是否为空判断。生成侧由云端文本适配器丢弃参考图片等非文本内容，因此即使画布上仍连着图片节点，也不会把图片提交给网关，生成照常完成。本地模式的参考内容区域与添加入口完全保留。
+`CanvasNodePromptPanel` 在云端且 `mode === "text"` 时不渲染 `CanvasNodeReferenceBar`，画布内浮动面板与「放大编辑」弹窗都适用；同时把 `canUseReferences` 视为 `false`，生成按钮只按提示词是否为空判断。项目未上线，云端不存在带参考内容的旧文本节点，因此不写旧数据兼容、不清理连接，也不为「已连接素材」增加兜底分支。本地模式的参考内容区域与添加入口完全保留。
 
 备选方案是保留区域、点击时提示不支持，但这会让用户先看到入口再吃闭门羹；隐藏入口更符合「云端没有该能力」的定位。
 
@@ -69,7 +69,7 @@
 ## Risks / Trade-offs
 
 - [文本无流式与多轮] 云端文本一次性返回完整结果，画布文本节点逐字流式体验消失；Agent 已隐藏，单轮画布生成可接受。→ 不伪造流式分片，直接一次性推送。
-- [云端文本无参考内容] 网关 `input` 只接受字符串，云端文本节点隐藏参考内容后不能再引用图片或视频。→ 只提交文字并把非文本参考丢弃；后续若后端扩展多模态输入，再恢复入口与请求映射。
+- [云端文本无参考内容] 网关 `input` 只接受字符串，云端文本节点不提供参考内容。→ 一期只做纯文本生成；后续若后端扩展多模态输入，再恢复入口与请求映射。
 - [同名模型跨能力] `ChannelModel` 以名称去重；若网关同时用同名模型提供两种能力，只会保留先出现的条目。→ 去重前按名称检查冲突并在清单加载日志中记录，必要时收敛规则。
 - [批量图片内存] 网关返回预签名 URL，需逐张下载为 data URL 再上传云端；批量生成会抬高瞬时内存。→ 串行下载、及时释放 Blob；不缓存 URL（有效期约 24 小时）。
 - [余额滞后] 生成完成后余额不会自动刷新，打开渠道页才更新。→ 规格只要求打开渠道页可见；后续可按需在生成回执后刷新。

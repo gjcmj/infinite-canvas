@@ -11,7 +11,7 @@
 
 ## 2. 网关生成链路
 
-- [ ] 2.1 新增 `packages/workbench/src/services/api/models/cloud.ts` 的文本分支：映射 `instructions` / `input` / `reasoning.effort`，把完整响应一次性推给 `onEvent`，消息中的图片部分直接丢弃；验证：云端文本节点生成写入返回文本，上游连接图片时请求仍只含文字。
+- [ ] 2.1 新增 `packages/workbench/src/services/api/models/cloud.ts` 的文本分支：映射 `instructions` / `input` / `reasoning.effort`，把完整响应一次性推给 `onEvent`；验证：云端文本节点生成写入返回文本。
 - [ ] 2.2 在 `components/canvas/canvas-node-prompt-panel.tsx` 对云端文本模式隐藏 `CanvasNodeReferenceBar`（悬浮面板与放大编辑弹窗均隐藏），并把 `canUseReferences` 视为 `false`；验证：云端文本节点两个入口都不出现「参考内容」，本地构建仍显示。
 - [ ] 2.3 实现同一适配器的图片分支：提交模型、提示词、尺寸、参考素材与 `count`，逐张下载预签名地址为 data URL；验证：云端图片节点请求体含 `group_id`、`project_id`、`model` 与 `image`，结果进入既有媒体上传流程。
 - [ ] 2.4 实现视频提交与查询分支：`content` 使用参考角色，`duration` / `resolution` / `ratio` 适配，状态映射 `queued` / `running` / `succeeded` / `failed`；验证：提交返回 `video_*` 并写入画布任务，轮询完成后节点得到视频。
