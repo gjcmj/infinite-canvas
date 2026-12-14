@@ -301,11 +301,10 @@ async function readCanvasDocument(context: BrowserContext, canvasId: string) {
     const body = (await response.json()) as CloudEnvelope<{ list: CanvasItem[] }>;
     const item = body.data.list.find((entry) => entry.canvasId === canvasId);
     if (!item?.jsonUrl) throw new Error("未找到画布 " + canvasId + " 的 JSON 地址");
-    return (await context.request.get(item.jsonUrl)).json() as Promise<{ nodes?: Array<{ id: string; metadata?: { content?: string } }> }>;
+    return (await context.request.get(item.jsonUrl)).json() as Promise<{ nodes?: Array<{ id: string; metadata?: { content?: string; storageKey?: string } }> }>;
 }
 
-// 成功路径需要后端上游可用；当前网关对合法模型返回 nginx 504（约 3 秒返回，属上游连接失败），
-// 因此默认跳过，待后端修复后用 CLOUD_REAL_GENERATION=1 开启。
+// 真实文本生成会消耗模型额度，默认跳过，用 CLOUD_REAL_GENERATION=1 开启。
 test("真实网关文本生成成功并写回画布", async ({ page, context }) => {
     test.skip(!process.env.CLOUD_REAL_GENERATION, "未设置 CLOUD_REAL_GENERATION，跳过真实生成");
     // 文档要求同步接口客户端等待 ≥180s（上游 150/165s、网关 180s），用例整体留到 240s。
@@ -333,6 +332,76 @@ test("真实网关文本生成成功并写回画布", async ({ page, context }) 
         const generated = (await readCanvasDocument(context, canvasId)).nodes?.find((node) => node.id === "real-1")?.metadata?.content ?? "";
         expect(generated).not.toBe("用一句话介绍无限画布");
         await page.screenshot({ path: "test-results/cloud-gateway-real-text.png", fullPage: false });
+    } finally {
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
+
+test("真实网关图片生成成功并写回画布", async ({ page, context }) => {
+    test.setTimeout(300_000);
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = "e2e-gateway-real-image-" + Date.now();
+    // 节点上固定为文档验证可用的 pro 模型，避免清单默认值变化影响真实出图用例。
+    const seed = await seedCanvas(context, canvasId, documentWithGraph([{ id: "img-1", type: "image", title: "图片", position: { x: 240, y: 200 }, width: 320, height: 320, metadata: { prompt: "", status: "idle", model: "Doubao-seedream-5.0-pro" } }]), "e2e-真实图片生成");
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await page.locator('[data-node-id="img-1"]').click();
+        const panel = page.locator('[data-node-panel="img-1"]');
+        await expect(panel).toBeVisible({ timeout: 20_000 });
+        await panel.locator('[contenteditable="true"]').click();
+        await page.keyboard.type("古风武侠风格，中年男子，身穿深色棉袍，头戴斗笠");
+        const request = page.waitForResponse((response) => response.url().includes("/general/v1/images/generations") && response.request().method() === "POST", { timeout: 220_000 });
+        await panel.getByRole("button", { name: "生成" }).click();
+        const response = await request;
+        const responseText = await response.text();
+        expect(response.status(), "请求体=" + (response.request().postData() ?? "{}") + " 响应=" + responseText).toBe(200);
+        await expect.poll(async () => {
+            const document = await readCanvasDocument(context, canvasId);
+            return (document.nodes?.find((node) => node.id === "img-1")?.metadata?.storageKey ?? "").length;
+        }, { timeout: 220_000, intervals: [3000] }).toBeGreaterThan(0);
+        await page.screenshot({ path: "test-results/cloud-gateway-real-image.png", fullPage: false });
+    } finally {
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
+
+// 视频生成会真实计费（一次数元），默认关闭，用 CLOUD_REAL_VIDEO=1 开启。
+test("真实网关视频生成成功并写回画布", async ({ page, context }) => {
+    test.skip(!process.env.CLOUD_REAL_VIDEO, "未设置 CLOUD_REAL_VIDEO，跳过真实视频生成");
+    test.setTimeout(480_000);
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = "e2e-gateway-real-video-" + Date.now();
+    const seed = await seedCanvas(context, canvasId, documentWithGraph([{ id: "vid-1", type: "video", title: "视频", position: { x: 700, y: 300 }, width: 360, height: 240, metadata: { prompt: "", status: "idle", model: "Doubao-Seedance-2.0-pro", seconds: "4", vquality: "720p" } }]), "e2e-真实视频生成");
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await page.locator('[data-node-id="vid-1"]').click();
+        const panel = page.locator('[data-node-panel="vid-1"]');
+        await expect(panel).toBeVisible({ timeout: 20_000 });
+        await panel.locator('[contenteditable="true"]').click();
+        await page.keyboard.type("夜色长安城，镜头缓慢推进，电影感光影");
+        const request = page.waitForResponse((response) => response.url().includes("/general/v1/videos") && response.request().method() === "POST", { timeout: 220_000 });
+        await panel.getByRole("button", { name: "生成" }).click();
+        const response = await request;
+        const responseText = await response.text();
+        expect(response.status(), "请求体=" + (response.request().postData() ?? "{}") + " 响应=" + responseText).toBe(200);
+        let storageKey = "";
+        await expect.poll(async () => {
+            const document = await readCanvasDocument(context, canvasId);
+            storageKey = document.nodes?.find((node) => node.id === "vid-1")?.metadata?.storageKey ?? "";
+            return storageKey.length;
+        }, { timeout: 420_000, intervals: [5000] }).toBeGreaterThan(0);
+        // 刷新后节点仍带着已保存的视频对象键，并能从云端重新读取。
+        await page.reload();
+        await waitForCanvasPage(page);
+        await expect(page.locator('[data-node-id="vid-1"]')).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("无法核实视频任务原来使用的连接", { exact: false })).toHaveCount(0);
+        const reloaded = await readCanvasDocument(context, canvasId).then((document) => document.nodes?.find((node) => node.id === "vid-1")?.metadata?.storageKey ?? "");
+        expect(reloaded).toBe(storageKey);
+        await page.screenshot({ path: "test-results/cloud-gateway-real-video.png", fullPage: false });
     } finally {
         await deleteCanvas(context, canvasId, seed.jsonFileId);
     }

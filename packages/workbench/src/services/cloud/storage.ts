@@ -2,6 +2,7 @@ import type { StorageAdapter } from "@infinite-canvas/shared/storage";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 import { canvasDocumentSchema, type CanvasDocument } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { createBrowserStorage } from "../storage/browser";
+import { cloudVideoConnectionFingerprint } from "../channels/cloud";
 import { createCloudMediaCache } from "./media";
 import { deleteCloudCanvas, saveCloudCanvas } from "./save";
 import { adoptCloudCanvasId } from "./session";
@@ -59,5 +60,15 @@ export function createCloudStorage({ projectId, canvasId, document, adoptCanvasI
         },
     };
     // 图片与媒体集合在云端以本机缓存优先；缓存未命中时按对象键换链下载后写回。
-    return { ...base, kind: "cloud", projects, images: createCloudMediaCache(base.images), media: createCloudMediaCache(base.media) };
+    // 视频任务连接指纹在云端只由固定网关与任务标识计算，无需保存任务回执即可在刷新后复算。
+    return {
+        ...base,
+        kind: "cloud",
+        projects,
+        images: createCloudMediaCache(base.images),
+        media: createCloudMediaCache(base.media),
+        async canvasVideoConnection(task) {
+            return cloudVideoConnectionFingerprint(task.runId);
+        },
+    };
 }

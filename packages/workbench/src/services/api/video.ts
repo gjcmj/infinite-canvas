@@ -4,6 +4,8 @@ import { modelConnectionFingerprint } from "@infinite-canvas/shared/channels";
 
 import { clampVideoSeconds, computeVideoSize, inferVideoRatio } from "@workbench/lib/media-size";
 import { readMediaBlob, uploadMediaFile, type UploadedFile } from "@workbench/services/file-storage";
+import { cloudVideoConnectionFingerprint } from "@workbench/services/channels/cloud";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { boolConfig, channelWrites, encodeGroupModel, findGroupModel, resolveModelRequestConfig, type AiConfig } from "@workbench/stores/use-config-store";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { models } from "./models/runtime";
@@ -18,7 +20,9 @@ export async function requestVideoGeneration(config: AiConfig, prompt: string, r
 }
 
 // 每笔任务的随机标识参与摘要，待查记录不保存渠道凭据。
-export function videoChannelFingerprint(config: AiConfig, model: string, token: string) {
+export async function videoChannelFingerprint(config: AiConfig, model: string, token: string) {
+    // 云端只有单一系统网关，任务查询不依赖模型是否仍在清单里。
+    if (isCloudMode()) return cloudVideoConnectionFingerprint(token);
     const target = findGroupModel(config, model);
     if (!target?.model) throw new ModelExecutionError("MODEL_VIDEO_CONNECTION_CHANGED");
     return modelConnectionFingerprint(token, target.channel, target.group);
