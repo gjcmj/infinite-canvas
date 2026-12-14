@@ -19,6 +19,6 @@ export default defineConfig({
     plugins: [basicSsl(), ...(base.plugins ?? [])],
     server: {
         ...base.server,
-        proxy: { "/drama_forge": { target, changeOrigin: true, secure: false } },
+        proxy: { "/drama_forge": { target, changeOrigin: true, secure: false }, "/general": { target, changeOrigin: true, secure: false } },
     },
 });

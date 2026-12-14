@@ -16,6 +16,7 @@ import { getModelConfigIssue, modelOptionLabel, useConfigStore, channelWrites } 
 import { listCallScripts, useCallScriptStore } from "@workbench/stores/use-call-script-store";
 import { ConfigAppearance } from "./config-appearance";
 import { ConfigChannels } from "./config-channels";
+import { ConfigCloudGateway } from "./config-cloud-gateway";
 import { ConfigExternalAgent } from "./config-external-agent";
 import { ConfigLocalProxy } from "./config-local-proxy";
 import { ConfigLocalStorage } from "./config-local-storage";
@@ -95,7 +96,8 @@ function AppConfigPanel() {
     ) : null;
 
     const ready = view?.tabId === activeId && !view.scope.signal.aborted ? view : undefined;
-    const content = ready ? <current.Content signal={ready.scope.signal} /> : null;
+    const Content = cloud && activeId === "builtin:channels" ? ConfigCloudGateway : current.Content;
+    const content = ready ? <Content signal={ready.scope.signal} /> : null;
 
     return <Tabs.Root orientation="vertical" className="flex h-[min(740px,calc(100dvh_-_128px))] min-h-0" value={activeId} onValueChange={(tab) => useConfigStore.setState({ configSelection: { tab } })}>
         <div className="flex w-16 min-h-0 shrink-0 flex-col border-r border-(--channel-line) px-2 py-4 sm:w-42 sm:px-3 sm:py-5 lg:w-44">
@@ -174,4 +176,3 @@ export function AppConfigModal({ noticeOpen }: { noticeOpen: boolean }) {
         </Dialog.Portal>
     </Dialog.Root>;
 }
-

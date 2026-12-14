@@ -173,6 +173,8 @@ test("只读画布的第三方插件面板被禁用且可关闭", async ({ page 
         if (route.request().method() !== "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: null }) });
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { total: 1, page: 1, pageSize: 200, list: [{ canvasId, projectId: Number(projectId), title: "e2e-surface-只读插件", jsonUrl: mockCanvasUrl, isOwner: false }] } }) });
     });
+    await page.route("**/general/v1/api/models", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, msg: "success", data: { models: [{ id: "mock-text", name: "e2e-mock-model", capability: "text" }] } }) }));
+    await page.route("**/drama_forge/v1/canvas/health*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { groupId: 3, groupName: "e2e 测试组", balance: 0 } }) }));
     await page.route(mockCanvasUrl, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(documentWithNode(probeNode(), "e2e-surface-只读插件")) }));
     await page.goto(canvasPath(canvasId));
     await expect(page.getByText("他人画布，仅可查看", { exact: true })).toBeVisible({ timeout: 20_000 });

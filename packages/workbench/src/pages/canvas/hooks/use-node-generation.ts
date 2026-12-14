@@ -516,7 +516,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                     );
                     if (failedReceipt) throw failedReceipt.reason;
                     if (hasFailure) toast.error(resultAccepted ? "部分图片生成失败" : firstError || "生成失败", workbenchMessageOptions.error);
-                    if (!resultAccepted) throw new PluginError("PLUGIN_OPERATION_FAILED");
+                    if (!resultAccepted) throw new ModelExecutionError("MODEL_FAILED", firstError || "全部图片生成失败");
                     return;
                 }
 
@@ -621,10 +621,15 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                         return node;
                     }),
                 );
-                if (!firstText) throw new PluginError("PLUGIN_OPERATION_FAILED");
+                if (!firstText) throw new ModelExecutionError("MODEL_FAILED", failedTexts[0]?.errorDetails || "生成失败");
             } catch (error) {
                 if (webVideoSubmissionId) {
                     releaseWebSubmission(rootId, webVideoSubmissionId);
+                    // 提交阶段明确失败时展示后端原因，避免只留下「未取得任务编号」的笼统提示。
+                    if (!resultAccepted && !controller.signal.aborted && !isGenerationCanceled(error)) {
+                        const errorDetails = generationErrorMessage(error);
+                        setGenerationNodes((prev) => prev.map((node) => node.id === rootId ? { ...node, metadata: { ...node.metadata, status: NODE_STATUS_ERROR, errorDetails } } : node));
+                    }
                     throw error;
                 }
                 if (resultAccepted || controller.signal.aborted || isGenerationCanceled(error)) throw error;
@@ -786,6 +791,10 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
             } catch (error) {
                 if (webVideoSubmissionId) {
                     releaseWebSubmission(node.id, webVideoSubmissionId);
+                    if (!resultAccepted && !controller.signal.aborted && !isGenerationCanceled(error)) {
+                        const errorDetails = generationErrorMessage(error);
+                        setGenerationNodes((prev) => prev.map((item) => item.id === node.id ? { ...item, metadata: { ...item.metadata, status: NODE_STATUS_ERROR, errorDetails } } : item));
+                    }
                     throw error;
                 }
                 if (resultAccepted || controller.signal.aborted || isGenerationCanceled(error)) throw error;

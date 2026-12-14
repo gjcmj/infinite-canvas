@@ -68,6 +68,8 @@ test("云端只暴露画布页，其它路径回到画布入口", async ({ page 
     await withContext(page);
     await mockProjects(page, { code: 0, message: "success", data: { id: 61, projectKind: 2 } });
     await mockCanvases(page, []);
+    await page.route("**/general/v1/api/models", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, msg: "success", data: { models: [{ id: "mock-text", name: "e2e-mock-model", capability: "text" }] } }) }));
+    await page.route("**/drama_forge/v1/canvas/health*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { groupId: 3, groupName: "e2e 测试组", balance: 0 } }) }));
     await page.goto("/create");
     await expect(page).toHaveURL(/\/canvas\/61/);
     await expect(page.getByRole("navigation", { name: "主导航" })).toHaveCount(0);

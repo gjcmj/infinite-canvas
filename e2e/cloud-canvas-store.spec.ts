@@ -160,6 +160,9 @@ async function mockCanvasPage(page: Page, options: { canvasId: string; title: st
 }
 
 async function routeProjectAndList(page: Page, canvasId: string, title: string, isOwner: boolean, document: object = textNodeDocument(title)) {
+    // 模拟页面不注入真实登录态；网关请求也要给出可用清单，避免启动阶段被 401 带回登录页。
+    await page.route("**/general/v1/api/models", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, msg: "success", data: { models: [{ id: "mock-text", name: "e2e-mock-model", capability: "text" }] } }) }));
+    await page.route("**/drama_forge/v1/canvas/health*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { groupId: 3, groupName: "e2e 测试组", balance: 0 } }) }));
     await page.route("**/drama_forge/v1/projects/61", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { id: Number(projectId), projectKind: 2 } }) }));
     await page.route(mockCanvasUrl, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(document) }));
 }

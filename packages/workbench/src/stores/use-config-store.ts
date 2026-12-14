@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { createSettingsWriter } from "@workbench/utils/settings-writer";
 import { channels } from "@workbench/services/channels/runtime";
+import { isCloudMode } from "@workbench/services/cloud/session";
 import { defaultCallScriptId } from "@workbench/lib/model-utils";
 import { defaultGenerationOptions, normalizeGenerationOptions, type GenerationOptions } from "@workbench/lib/generation-options";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -147,6 +148,12 @@ export function selectableModelsByCapability(config: AiConfig, capability?: Mode
 }
 
 export function getModelConfigIssue(config: AiConfig, value: string, scripts: CallScript[] = listCallScripts(), requestedScriptId?: string) {
+    if (isCloudMode()) {
+        const name = modelOptionName(value);
+        if (!value) return { message: "尚未选择模型，请在生成面板选择模型后重新发送。" };
+        if (!findGroupModel(config, value)?.model) return { message: `模型「${name}」不在云端模型清单中，请在生成面板重新选择。` };
+        return null;
+    }
     const decoded = decodeGroupModel(value);
     const name = modelOptionName(value);
     const { channel, group, model } = findGroupModel(config, value) || {};
@@ -191,7 +198,7 @@ export const useConfigStore = create<ConfigStore>()(persist(
 
 export function useEffectiveConfig() {
     const config = useConfigStore((state) => state.config);
-    return useMemo(() => ({ ...config, channelMode: "local" as const }), [config]);
+    return useMemo(() => ({ ...config, channelMode: "local" as const, ...(isCloudMode() ? { videoMode: "reference" } : {}) }), [config]);
 }
 
 /**
@@ -247,6 +254,21 @@ export function normalizeModelOptionValue(value: string | undefined, channels: M
 }
 
 export function resolveModelRequestConfig(config: AiConfig, value: string, requestedScriptId?: string): ModelCall {
+    if (isCloudMode()) {
+        const target = findGroupModel(config, value);
+        if (!target?.model) throw new Error(`模型「${modelOptionName(value)}」不在云端模型清单中，请在生成面板重新选择。`);
+        return {
+            groupId: target.group.id,
+            model: target.model.name,
+            baseUrl: target.channel.baseUrl,
+            apiKey: "",
+            systemPrompt: config.systemPrompt,
+            reasoningEffort: config.reasoningEffort,
+            scriptId: "cloud-gateway",
+            script: "cloud-gateway",
+            agentSettings: target.model.agentSettings,
+        };
+    }
     const issue = getModelConfigIssue(config, value, undefined, requestedScriptId);
     if (issue) throw new Error(issue.message);
     const { channel, group, model } = findGroupModel(config, value)!;
@@ -325,6 +347,15 @@ export function updateChannels(value: ModelChannel[]) {
     return channelWrites.save(value);
 }
 
+/** 云端只用合成网关渠道；失败时清空渠道与已选模型，不回退本地配置。 */
+export function applyCloudChannels(channel: ModelChannel | null) {
+    useConfigStore.setState((state) => channel ? {
+        config: withChannels({ ...state.config, model: "", imageModel: "", videoModel: "", textModel: "", audioModel: "", videoMode: "reference" }, [channel]),
+    } : {
+        config: { ...state.config, channels: [], models: [], model: "", imageModel: "", videoModel: "", textModel: "", audioModel: "" },
+    });
+}
+
 function withChannels(config: AiConfig, channels: ModelChannel[]): AiConfig {
     const next: AiConfig = {
         ...config,
@@ -346,4 +377,3 @@ function pickDefaultModel(config: AiConfig, capability: ModelCapability, current
     const normalized = normalizeModelOptionValue(current, config.channels);
     return current ? normalized : options[0] || "";
 }
-

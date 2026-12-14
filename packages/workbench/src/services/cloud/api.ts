@@ -3,6 +3,7 @@
  * 客户端不读取、不保存、不追加任何凭据。
  */
 export const cloudBasePath = "/drama_forge/v1";
+export const cloudGeneralBasePath = "/general/v1";
 export const cloudLoginUrl = "https://ucgc.le.com";
 
 export class CloudApiError extends Error {
@@ -25,8 +26,8 @@ function redirectToLogin() {
     location.assign(cloudLoginUrl);
 }
 
-export async function cloudJson<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(`${cloudBasePath}${path}`, { cache: "no-store", credentials: "include", ...init });
+async function cloudRequest<T>(url: string, init?: RequestInit): Promise<T> {
+    const response = await fetch(url, { cache: "no-store", credentials: "include", ...init });
     // 鉴权失败是后端唯一使用真实 HTTP 状态码的场景，其余业务错误都在 body 里。
     if (response.status === 401) {
         redirectToLogin();
@@ -39,4 +40,13 @@ export async function cloudJson<T>(path: string, init?: RequestInit): Promise<T>
     }
     if (!payload || payload.code !== 0) throw new CloudApiError(typeof payload?.code === "number" ? payload.code : -1, payload?.message ?? "云端请求失败");
     return payload.data as T;
+}
+
+export function cloudJson<T>(path: string, init?: RequestInit): Promise<T> {
+    return cloudRequest(`${cloudBasePath}${path}`, init);
+}
+
+/** 模型网关挂在 /general/v1，与画布接口同源但路径前缀不同。 */
+export function cloudGeneralJson<T>(path: string, init?: RequestInit): Promise<T> {
+    return cloudRequest(`${cloudGeneralBasePath}${path}`, init);
 }

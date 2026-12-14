@@ -16,7 +16,7 @@ import { createCloudStorage } from "../services/cloud/storage";
 
 /**
  * 云端模式启动：先解析团队/项目/画布上下文并读取画布，再注入其余能力。
- * 模型与插件在本阶段仍沿用本地实现，接口契约替换由后续 change 承接。
+ * 模型经后端系统网关执行，渠道与清单只存在内存，不回退本地配置。
  */
 export async function startCloud() {
     await prepareBrowserStorage();
@@ -30,13 +30,13 @@ export async function startCloud() {
     await loadWorkspaceConfig();
     const { createBrowserNetwork } = await import("../services/network/browser");
     initializeNetwork(createBrowserNetwork());
-    // 模型脚本库在导入时读取存储，必须等存储初始化后再加载。
-    const { createBrowserModels } = await import("../services/api/models/browser");
-    const { createBrowserChannels } = await import("../services/channels/browser");
-    initializeChannels(createBrowserChannels());
-    const { loadChannelConfig } = await import("../stores/use-config-store");
-    await loadChannelConfig();
-    initializeModels(createBrowserModels());
+    // 网关清单与渠道必须在模型适配器之前就绪，画布面板才能拿到可选模型。
+    const { createCloudChannels } = await import("../services/channels/cloud");
+    initializeChannels(createCloudChannels());
+    const { useCloudGatewayStore } = await import("../stores/use-cloud-gateway-store");
+    await useCloudGatewayStore.getState().load();
+    const { createCloudModels } = await import("../services/api/models/cloud");
+    initializeModels(createCloudModels());
     const { createBrowserPlugins } = await import("../services/plugins/browser");
     initializePlugins(createBrowserPlugins());
 }
