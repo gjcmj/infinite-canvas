@@ -304,9 +304,8 @@ async function readCanvasDocument(context: BrowserContext, canvasId: string) {
     return (await context.request.get(item.jsonUrl)).json() as Promise<{ nodes?: Array<{ id: string; metadata?: { content?: string; storageKey?: string } }> }>;
 }
 
-// 真实文本生成会消耗模型额度，默认跳过，用 CLOUD_REAL_GENERATION=1 开启。
+// 网关同步接口的后端代理时长已调整为 600s（文档要求 ≥180s），文本成功路径默认验证。
 test("真实网关文本生成成功并写回画布", async ({ page, context }) => {
-    test.skip(!process.env.CLOUD_REAL_GENERATION, "未设置 CLOUD_REAL_GENERATION，跳过真实生成");
     // 文档要求同步接口客户端等待 ≥180s（上游 150/165s、网关 180s），用例整体留到 240s。
     test.setTimeout(240_000);
     await useCloudLogin(context);

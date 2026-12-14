@@ -420,7 +420,8 @@ test("非创建者打开画布为只读，面板不可编辑且无提交按钮",
 });
 
 test("测试项目没有残留的 e2e 画布", async ({ context }) => {
+    test.setTimeout(180_000);
     await useCloudLogin(context);
-    const leftovers = (await listCanvases(context)).filter((item) => item.canvasId.startsWith("e2e-"));
-    expect(leftovers.map((item) => item.canvasId), "测试项目仍有未清理的 e2e 画布").toEqual([]);
+    // `fullyParallel` 下其它文件可能仍在创建/清理画布，这里轮询等待它们收尾，避免竞态误报。
+    await expect.poll(async () => (await listCanvases(context)).filter((item) => item.canvasId.startsWith("e2e-")).map((item) => item.canvasId), { timeout: 120_000, intervals: [3000] },).toEqual([]);
 });

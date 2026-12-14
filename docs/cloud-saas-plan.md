@@ -28,7 +28,7 @@
 | 2 | `cloud-canvas-store` | 已归档 | 画布保存、保存节奏、失败提示、非创建者只读 |
 | 3 | `cloud-media-files` | 已归档 | 媒体上传与对象键、按需换链、本地缓存 |
 | 4 | `cloud-canvas-surface` | 已归档 | 画布内与配置面板裁剪、音频节点不可用、只读插件面板 |
-| 5 | `cloud-model-gateway` | 实现完成，**验收未通过** | 网关渠道、模型清单、余额；文本/图片同步接口后端 504，待修复后复测归档 |
+| 5 | `cloud-model-gateway` | 已归档 | 网关渠道、模型清单、余额、三类生成真实通过 |
 | 6 | `cloud-asset-library-scope` | 待开始 | 资产库按项目分组 |
 
 ### 1. `cloud-auth-identity`（已归档）
@@ -70,9 +70,10 @@
   - 音频节点在云端**完全不存在**：所有新增路径（创建菜单、上传/拖入/替换、素材库插入、复制/粘贴、插件命令、Agent/MCP）统一拒绝，文档操作层兜底；**不写旧节点渲染兼容、不做迁移或清理兜底**——项目未上线，云端不存在含音频节点的画布
   - 页签与入口的隐藏必须可回退：本地模式保持完整能力，不删除任何功能代码
 
-### 5. `cloud-model-gateway`（实现完成，验收未通过）
+### 5. `cloud-model-gateway`（已归档·经返工复测）
 
-- 状态：曾误归档后已撤销，主 specs 的合并同步撤回；当前 `openspec list` 显示 19/21 tasks，等待后端修复后复测
+- 归档：`openspec/changes/archive/2026-12-14-cloud-model-gateway`（主 specs 新增 8 条 requirement）
+- 过程：曾误归档 → 撤销 → 后端修复网关代理时长（600s）→ 补验文本/图片真实生成 → 发现并修复云端视频轮询缺失（`canvasVideoConnection`）→ 视频真实通过 → 归档
 - 范围：渠道收敛为唯一系统网关、以网关模型清单驱动所有模型选择、余额展示、视频接口契约适配；**第 4 个 change 留给本 change 的边界项：渠道页里的音频模型配置随网关收敛一并清除**
 - 不包含：新增模型服务商、自建计费
 - 依赖：`GET /general/v1/api/models`、`/general/v1/responses`、`/general/v1/images/generations`、`/general/v1/videos`、`GET /canvas/health`
@@ -196,7 +197,7 @@
 - **结论（已与后端确认）**：文本与图片是**同步**接口，网关/nginx 的代理时长配置过短（实测约 3 秒即返回 504 HTML），后端将调大该时长；异步的视频接口与清单接口不受影响。
 - **前端侧无需改超时**：云端请求没有设置更短的超时（只保留用户手动取消的 `AbortSignal`），因此 nginx 调大后前端能等到响应；e2e 的 `waitForResponse` 超时为 120 秒，足够覆盖数十秒的同步生成。
 - **复测条件**：网关同步接口的代理时长必须达到文档承诺的 **≥180 秒**（`兼容接口测试cURL.md` 第 798 条写明：文本/图片上游超时 150s/165s、网关 180s、客户端等待 ≥180s）。当前实测 3 秒即 504，与文档相差约 60 倍，属配置不达标。
-- **影响**：云端文本、图片、视频的**成功路径都无法验证**；`cloud-model-gateway` 只能归档为「实现与规格一致、成功路径待后端修复」。
+- **影响（已解除）**：后端把代理时长调整为 600s 后，文本、图片、视频的成功路径均已真实验证通过；`cloud-model-gateway` 已归档。本条保留为配置教训：网关同步接口的时长必须按文档 ≥180s 配置，不能用 3 秒这类经验值。
 - **另需后端确认的契约点**：`/general/v1/api/models` 返回的 `id`（如 `doubao-seed-2-1-turbo-260628`）**不能**直接用于 `/responses` 的 `model`，只接受可读名（`Doubao-Seed-2.1-turbo`）；实现已按 `name` 处理，建议后端文档写明这一区别。
 - `/responses` 还要求 `project_id`（缺省返回 400 `missing_required_parameter`），前端已携带。
 
@@ -227,10 +228,10 @@
 | `cloud-canvas-surface` | 媒体选择器 `accept` 属性未直接断言 | Playwright `filechooser` 可绕过 `accept` | 拒绝逻辑已由导入命令覆盖，属性断言可选 |
 | `cloud-canvas-surface` | 第三方插件面板只读包装仅覆盖原生表单控件 | `fieldset disabled` 对自定义 `div` 点击与 Portal 控件无效 | 已知限制；写操作仍由会话层阻断 |
 | `cloud-canvas-surface` | 类型检查：`workbench` 26 条历史错误；未执行构建 | 改动文件未新增错误（`canvas-session` 4 条、`node-registry` 1 条保持不变） | 发版前统一执行构建 |
-| `cloud-model-gateway` | 真实图片生成成功路径（预签名下载、写回媒体） | 只断言了请求体与错误映射 | 待后端上游恢复后补 |
-| `cloud-model-gateway` | 真实视频生成成功路径（轮询、`content.video_url`、刷新续查） | 只验证提交请求体与失败提示 | 待后端上游恢复后补 |
-| `cloud-model-gateway` | **真实文本生成成功路径** | 已实测：合法模型返回 **nginx 504（约 3 秒）**，属上游连接失败；用例已按 `CLOUD_REAL_GENERATION` 开关跳过 | 后端修复后开启该开关复测 |
-| `cloud-model-gateway` | 真实扣费与余额变化 | 生成未成功，无扣费可验 | 随成功路径一起验 |
+| `cloud-model-gateway` | 真实图片生成成功路径 | — | **已验证**（curl 200/38.7s；e2e 27.1s，`storageKey` 写回） |
+| `cloud-model-gateway` | 真实视频生成成功路径 | 曾因云端缺 `canvasVideoConnection` 无法轮询 | **已验证**（修复后 e2e 4.4m，`storageKey` 写回） |
+| `cloud-model-gateway` | 真实文本生成成功路径 | — | **已验证**（curl 200/113s；e2e 43.5s，默认执行） |
+| `cloud-model-gateway` | 真实扣费与余额变化的准确金额 | 验证了生成成功，未逐笔核对扣费数额 | 可选 |
 | `cloud-model-gateway` | 网关端点自身 401 的登录跳转 | 沿用 `cloud-entry` 项目接口用例 | 可选补测 |
 | `cloud-model-gateway` | 本地模式文本节点保留参考内容 | 云端用例只覆盖隐藏分支 | 补一条本地组用例 |
 | `cloud-model-gateway` | 生成后余额不自动刷新，需重新打开渠道页 | 当前实现的已知表现 | 记为已知行为，不列自动化 |
