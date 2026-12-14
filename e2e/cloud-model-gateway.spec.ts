@@ -308,7 +308,8 @@ async function readCanvasDocument(context: BrowserContext, canvasId: string) {
 // 因此默认跳过，待后端修复后用 CLOUD_REAL_GENERATION=1 开启。
 test("真实网关文本生成成功并写回画布", async ({ page, context }) => {
     test.skip(!process.env.CLOUD_REAL_GENERATION, "未设置 CLOUD_REAL_GENERATION，跳过真实生成");
-    test.setTimeout(180_000);
+    // 文档要求同步接口客户端等待 ≥180s（上游 150/165s、网关 180s），用例整体留到 240s。
+    test.setTimeout(240_000);
     await useCloudLogin(context);
     await useCloudIds(page);
     const canvasId = "e2e-gateway-real-" + Date.now();
@@ -321,14 +322,14 @@ test("真实网关文本生成成功并写回画布", async ({ page, context }) 
         await expect(panel).toBeVisible({ timeout: 20_000 });
         await panel.locator('[contenteditable="true"]').click();
         await page.keyboard.type("用一句话介绍无限画布");
-        const request = page.waitForResponse((response) => response.url().includes("/general/v1/responses") && response.request().method() === "POST", { timeout: 120_000 });
+        const request = page.waitForResponse((response) => response.url().includes("/general/v1/responses") && response.request().method() === "POST", { timeout: 200_000 });
         await panel.getByRole("button", { name: "生成" }).click();
         const response = await request;
         expect(response.status()).toBe(200);
         await expect.poll(async () => {
             const document = await readCanvasDocument(context, canvasId);
             return (document.nodes?.find((node) => node.id === "real-1")?.metadata?.content ?? "").trim().length;
-        }, { timeout: 120_000, intervals: [3000] }).toBeGreaterThan(0);
+        }, { timeout: 200_000, intervals: [3000] }).toBeGreaterThan(0);
         const generated = (await readCanvasDocument(context, canvasId)).nodes?.find((node) => node.id === "real-1")?.metadata?.content ?? "";
         expect(generated).not.toBe("用一句话介绍无限画布");
         await page.screenshot({ path: "test-results/cloud-gateway-real-text.png", fullPage: false });
