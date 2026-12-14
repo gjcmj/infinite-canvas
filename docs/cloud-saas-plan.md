@@ -28,7 +28,7 @@
 | 2 | `cloud-canvas-store` | 已归档 | 画布保存、保存节奏、失败提示、非创建者只读 |
 | 3 | `cloud-media-files` | 已归档 | 媒体上传与对象键、按需换链、本地缓存 |
 | 4 | `cloud-canvas-surface` | 已归档 | 画布内与配置面板裁剪、音频节点不可用、只读插件面板 |
-| 5 | `cloud-model-gateway` | 已归档 | 网关渠道、模型清单、余额（成功路径待后端修复） |
+| 5 | `cloud-model-gateway` | 实现完成，**验收未通过** | 网关渠道、模型清单、余额；文本/图片同步接口后端 504，待修复后复测归档 |
 | 6 | `cloud-asset-library-scope` | 待开始 | 资产库按项目分组 |
 
 ### 1. `cloud-auth-identity`（已归档）
@@ -70,9 +70,9 @@
   - 音频节点在云端**完全不存在**：所有新增路径（创建菜单、上传/拖入/替换、素材库插入、复制/粘贴、插件命令、Agent/MCP）统一拒绝，文档操作层兜底；**不写旧节点渲染兼容、不做迁移或清理兜底**——项目未上线，云端不存在含音频节点的画布
   - 页签与入口的隐藏必须可回退：本地模式保持完整能力，不删除任何功能代码
 
-### 5. `cloud-model-gateway`（已归档）
+### 5. `cloud-model-gateway`（实现完成，验收未通过）
 
-- 归档：`openspec/changes/archive/2026-12-14-cloud-model-gateway`（主 specs 新增 8 条 requirement）
+- 状态：曾误归档后已撤销，主 specs 的合并同步撤回；当前 `openspec list` 显示 19/21 tasks，等待后端修复后复测
 - 范围：渠道收敛为唯一系统网关、以网关模型清单驱动所有模型选择、余额展示、视频接口契约适配；**第 4 个 change 留给本 change 的边界项：渠道页里的音频模型配置随网关收敛一并清除**
 - 不包含：新增模型服务商、自建计费
 - 依赖：`GET /general/v1/api/models`、`/general/v1/responses`、`/general/v1/images/generations`、`/general/v1/videos`、`GET /canvas/health`
@@ -188,7 +188,12 @@
 
 ### 模型网关生成不可用（后端待修）
 
-- **现象**：用合法模型（`Doubao-Seed-2.1-pro` / `Doubao-Seed-2.1-turbo`）调用 `POST /general/v1/responses`，返回 **nginx 504**，耗时约 **3 秒**（不是 150/165 秒的上游超时语义，属上游连接失败）。
+- **实测（Cookie 鉴权，group_id=3、project_id=61）**：
+  - `POST /general/v1/responses`（model `Doubao-Seed-2.1-pro`，含 `input`/`instructions`）→ **nginx 504**，约 **3.1 秒**
+  - `POST /general/v1/images/generations`（model `Doubao-seedream-5.0-pro`，`output_format=jpeg`、`size=1024x1024`）→ **nginx 504**，约 **3.1 秒**
+  - `POST /general/v1/videos`（model `Doubao-Seedance-2.0-pro`，`duration=4`、`720p`、`16:9`）→ **200 `queued`**，随后查询进入 `running`（progress 50）
+  - `GET /general/v1/api/models` → **200**
+- **结论**：同步接口（文本、图片）不可用，异步接口（视频）与清单接口可用；3 秒返回 504 说明不是上游 150/165 秒超时，更像上游连接或网关转发失败。
 - **影响**：云端文本、图片、视频的**成功路径都无法验证**；`cloud-model-gateway` 只能归档为「实现与规格一致、成功路径待后端修复」。
 - **另需后端确认的契约点**：`/general/v1/api/models` 返回的 `id`（如 `doubao-seed-2-1-turbo-260628`）**不能**直接用于 `/responses` 的 `model`，只接受可读名（`Doubao-Seed-2.1-turbo`）；实现已按 `name` 处理，建议后端文档写明这一区别。
 - `/responses` 还要求 `project_id`（缺省返回 400 `missing_required_parameter`），前端已携带。

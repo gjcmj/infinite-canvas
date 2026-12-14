@@ -28,6 +28,11 @@
 - [x] 3.4 逐项勾选 `tasks.md` 并按阶段提交 git；验证：实现提交 `e95ac57`，提交只含本 change 涉及文件。
 - [x] 3.5 填写本文末尾「## 未验证事项」，把未完成或未自动验证的内容与原因逐条写入；验证：该节存在且与聊天回报一致。
 
+## 8. 后端修复后的真实复测（未完成）
+
+- [ ] 8.1 文本 `/general/v1/responses` 与图片 `/general/v1/images/generations` 恢复后，用真实模型跑通成功路径：200 响应 → 内容写回画布 → 刷新后保持；并把 `e2e/cloud-model-gateway.spec.ts` 的真实生成用例从 `CLOUD_REAL_GENERATION` 开关跳过改为默认执行。
+- [ ] 8.2 视频成功路径复核：真实提交 → 轮询到 `succeeded` → `content.video_url` 可读取 → 刷新后仍可查询。
+
 ## Workflow follow-up
 
 - 用户审阅通过后进入实现；本 change 不执行 `openspec archive`、不更新 `docs/cloud-saas-plan.md` 状态表，留给主对话。
