@@ -30,8 +30,8 @@
 
 ## 8. 后端修复后的真实复测（未完成）
 
-- [ ] 8.1 文本 `/general/v1/responses` 与图片 `/general/v1/images/generations` 恢复后，用真实模型跑通成功路径：200 响应 → 内容写回画布 → 刷新后保持；并把 `e2e/cloud-model-gateway.spec.ts` 的真实生成用例从 `CLOUD_REAL_GENERATION` 开关跳过改为默认执行。
-- [ ] 8.2 视频成功路径复核：真实提交 → 轮询到 `succeeded` → `content.video_url` 可读取 → 刷新后仍可查询。
+- [x] 8.1 文本与图片真实成功路径已跑通：curl 文本 200（113s）、图片 200（38.7s）；前端 e2e「真实网关文本生成成功并写回画布」(46.7s)、「真实网关图片生成成功并写回画布」(27.1s) 均通过。图片默认模型 `Doubao-Seedream-5.0-lite` 上游 `InvalidEndpoint.ClosedEndpoint`，后端已从清单移除，默认模型现为 `Doubao-seedream-5.0-pro`。
+- [ ] 8.2 视频成功路径复核：**失败**。真实提交返回 200 `queued`，但 420 秒内节点 `metadata.storageKey` 始终为空，页面显示「无法核实视频任务原来使用的连接」。根因：`web-video-task.ts:93` 依赖 `storage.canvasVideoConnection`，云端 `createCloudStorage` 未实现该方法，返回空后在第 102 行抛 `MODEL_VIDEO_CONNECTION_UNVERIFIED`，轮询从未启动。需在云端 StorageAdapter 补实现（云端单一网关，连接指纹可返回稳定值）后复测。
 
 ## Workflow follow-up
 
