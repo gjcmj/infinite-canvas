@@ -29,6 +29,32 @@
 >
 > 如果你需要稳定维护自己的分支，建议自行 fork 后独立开发。二次开发与 PR 请保留原作者信息和前端页面标识。
 
+## 云端 SaaS 版说明（本仓库 dev 分支）
+
+本仓库 `dev` 分支在上游 infinite-canvas 基础上做了云端 SaaS 改造：Web 端默认进入云端模式，账号、团队、项目、画布与媒体由后端 `https://ucgc.le.com/drama_forge/v1` 管理；模型调用统一走后端系统网关，不再保存浏览器侧的模型密钥；CLI / Desktop 保持本地模式不变。
+
+一期已完成并归档 6 个 openspec change：
+
+| 阶段 | change | 交付 |
+| --- | --- | --- |
+| 1 | `cloud-auth-identity` | 云端入口（同源 `sso_tk` Cookie）、团队/项目/画布上下文、已有画布只读加载、未登录跳转与可见页面收敛 |
+| 2 | `cloud-canvas-store` | 画布按后端保存（空闲 2 秒、最长 15 秒）、首次保存创建远端画布、保存失败提示与同组只读 |
+| 3 | `cloud-media-files` | 媒体上传后端对象存储并只保存对象键、按需批量换链、浏览器本地缓存、过期/403 重签与失败提示 |
+| 4 | `cloud-canvas-surface` | 云端画布与配置面板裁剪（只保留渠道、外观、偏好设置）、隐藏音频节点与 Agent/内置聊天入口、只读插件面板 |
+| 5 | `cloud-model-gateway` | 渠道收敛为只读系统网关、模型选择由网关清单驱动、余额展示、文本/图片/视频三类生成走网关 |
+| 6 | `cloud-asset-library-scope` | 资产库按项目分组，同一项目的多个画布共享同一份资产 |
+
+云端模式与本地版的差异：
+
+- 数据存储：云端画布、媒体与资产保存在后端，浏览器只保留媒体等本地缓存；本地版保存在浏览器或 CLI 工作区。
+- 模型：云端只走系统网关并展示团队余额；本地版由用户配置渠道和模型密钥。
+- 可见范围：云端只保留画布页，隐藏主页、我的画布、导出、内置聊天/Agent、插件、提示词来源、对象存储等入口；本地版保持完整。
+- 暂不支持：实时协作、账号与计费、旧本地数据迁移；画布同组非创建者只读；画布历史版本/回退、资产库跨设备同步属于二期。
+
+详细规划、边界与未验证台账见 [云端 SaaS 化规划](docs/cloud-saas-plan.md)；对外行为契约见 `openspec/specs/`（`cloud-entry`、`cloud-canvas-store`、`cloud-media-files`、`cloud-canvas-surface`、`cloud-model-gateway`、`cloud-asset-library-scope`），各阶段历史记录在 `openspec/changes/archive/`。
+
+开发与验证：`pnpm dev:web` 默认启动云端模式，本地模式需显式设置 `VITE_RUNTIME_MODE=local`；`pnpm test:e2e` 运行完整 e2e（云端组需要本地 `.env.e2e` 提供 `CLOUD_SSO_TK`，该文件不提交）。Web 端公司构建与部署见 [Jenkinsfile](Jenkinsfile)，[Dockerfile](Dockerfile) 仅用于构建前端产物。
+
 ## 赞助商
 
 <table>
@@ -136,15 +162,16 @@
 
 ## 快速开始
 
-项目提供两种运行方式：
+项目提供以下运行方式：
 
+- **云端 Web 版（本仓库 dev 默认）**：登录后按团队/项目进入画布，数据保存在云端后端，模型统一走系统网关；只保留画布页。
 - **CLI 本地版（推荐）**：功能完整，作品和渠道凭据保存在本机目录，支持插件命令行管理，并可通过 MCP 让 Codex、Claude Code 等 AI 助手操作画布。
 - **纯 Web 版**：纯静态站点，数据保存在浏览器，不支持外部 AI 助手连接，适合部署静态站点或做二次开发。
 - **桌面版**：用 Electron 窗口打开 CLI 本地版，功能与 CLI 相同，适合自行构建后分发。项目不提供桌面版安装包，需要自己构建。
 
 ### 本地启动
 
-> CLI 本地版仅适用于个人在本机使用，请不要部署到服务器或开放给他人访问。本地版没有登录保护，开放后任何能访问的人都可以查看作品、使用你的模型密钥，并在这台电脑上运行代码。需要多人访问请二次开发或者部署纯 Web 版。
+> CLI 本地版仅适用于个人在本机使用，请不要部署到服务器或开放给他人访问。本地版没有登录保护，开放后任何能访问的人都可以查看作品、使用你的模型密钥，并在这台电脑上运行代码。需要多人访问请使用云端 Web 版（本仓库 dev 默认），或自行二次开发。
 
 需要 Node.js 22 或更高版本：
 
@@ -163,7 +190,7 @@ pnpm install --frozen-lockfile
 pnpm dev --open
 ```
 
-默认启动 CLI 本地工作台，支持源码热更新，无需先构建。桌面版使用 `pnpm dev:desktop`，与 CLI 共用工作区和插件；纯 Web 使用 `pnpm dev:web`。CLI 选项与数据目录见 [本地开发文档](apps/docs/content/docs/development/local-development.mdx)。
+默认启动 CLI 本地工作台，支持源码热更新，无需先构建。桌面版使用 `pnpm dev:desktop`，与 CLI 共用工作区和插件；纯 Web 使用 `pnpm dev:web`（默认云端模式，本地模式需显式设置 `VITE_RUNTIME_MODE=local`）。CLI 选项与数据目录见 [本地开发文档](apps/docs/content/docs/development/local-development.mdx)。
 
 ### 构建桌面版
 
