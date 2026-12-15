@@ -1,9 +1,9 @@
 import { useId, useLayoutEffect, useState } from "react";
-import type { PluginMenuItem, PluginMenuItemContentProps, PluginMenuTarget } from "@infinite-canvas/plugin-sdk";
+import type { PluginMenuItem, PluginMenuItemContentProps } from "@infinite-canvas/plugin-sdk";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { createMenuView, type MenuViewOwner } from "@workbench/lib/plugins/menu-view";
 
-function useMenuView(owner: MenuViewOwner, parentBinding: ScopeBinding, target: PluginMenuTarget) {
+function useMenuView(owner: MenuViewOwner, parentBinding: ScopeBinding, target: PluginMenuItemContentProps["target"]) {
     const id = useId();
     const targetKey = JSON.stringify(target);
     const [view, setView] = useState<{ owner: MenuViewOwner; parentBinding: ScopeBinding; targetKey: string; value: ReturnType<typeof createMenuView> }>();

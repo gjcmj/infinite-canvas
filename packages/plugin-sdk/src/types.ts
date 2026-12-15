@@ -649,7 +649,7 @@ export type PluginMenuProps = {
     /**
      * 菜单位置与右键目标。
      */
-    target: PluginMenuTarget;
+    target: ReadonlySnapshot<PluginMenuTarget>;
     /**
      * transform 收到全部项（含隐藏项）；Content 收到最终可见项。
      */
