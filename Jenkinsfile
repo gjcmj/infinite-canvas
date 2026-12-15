@@ -6,8 +6,8 @@ env.GIT_CRE_ID = 'git_secret'
 
 env.NODE_IMAGE = 'reg-sre.lecloud.com/usercenter/node-cn:24'
 
-// 部署目录：请按公司分配给本项目的静态资源目录确认后修改。
-env.DEPLOY_DIR = '/letv/mount/infinite-canvas/infinite-canvas-fe'
+// 本项目的静态部署目录（已存在）。
+env.DEPLOY_DIR = '/letv/mount/drama-forge/canvas-fe'
 
 node {
     stage('拉取代码') {
