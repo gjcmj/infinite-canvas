@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+
+const imageBytes = readFileSync(fileURLToPath(new URL("../assets/packycode.png", import.meta.url)));
 
 test("本地画布保留完整菜单与音频入口", async ({ page }) => {
     await page.goto("/canvas");
@@ -31,4 +35,21 @@ test("首页加载并渲染主界面", async ({ page }) => {
 
     expect(pageErrors, `页面运行期错误: ${pageErrors.join(" | ")}`).toEqual([]);
     await page.screenshot({ path: "test-results/home.png", fullPage: false });
+});
+
+test("本地模式资产库仍可用", async ({ page }) => {
+    await page.goto("/canvas");
+    await page.getByRole("button", { name: "新建画布" }).first().click();
+    await expect(page.getByTitle(/双击修改画布名称/)).toBeVisible({ timeout: 20_000 });
+    const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        page.locator('[data-canvas-action="builtin:upload"]').click(),
+    ]);
+    await chooser.setFiles({ name: `e2e-local-asset-${Date.now()}.png`, mimeType: "image/png", buffer: imageBytes });
+    await expect(page.locator("[data-node-id] img").first()).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "展开面板" }).click();
+    await page.getByRole("button", { name: "资产", exact: true }).click();
+    await expect(page.getByRole("button", { name: /默认素材/ })).toContainText("1 项", { timeout: 15_000 });
+    await page.getByRole("button", { name: /默认素材/ }).click();
+    await expect(page.getByRole("button", { name: "插入画布" })).toHaveCount(1, { timeout: 15_000 });
 });
