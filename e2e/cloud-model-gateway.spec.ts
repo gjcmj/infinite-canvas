@@ -289,6 +289,8 @@ test("云端网关按状态提示余额不足与上游故障", async ({ page, co
         expect((await second).status()).toBe(503);
         await expect(page.locator('[data-node-id="text-1"]').getByText("服务繁忙，请稍后再试", { exact: false })).toBeVisible({ timeout: 20_000 });
         await expect(page).toHaveURL(/\/canvas/);
+        // 失败状态会触发一次自动保存；等它落盘后再清理，避免清理后被迟到的保存重新建出画布。
+        await expect(page.getByText("已保存", { exact: true })).toBeVisible({ timeout: 20_000 });
     } finally {
         await page.unroute("**/general/v1/api/models");
         await page.unroute("**/general/v1/responses");
