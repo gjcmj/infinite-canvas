@@ -1,6 +1,8 @@
-![无限画布](docs/logo.svg)
+<p align="center">
+  <img src="http://legitlab.letv.cn/ucai/canvas/-/raw/dev/docs/logo.png" width="96" alt="infinite-canvas logo">
+</p>
 
-# 无限画布 · 云端 SaaS 版
+<h1 align="center">无限画布 · 云端 SaaS 版</h1>
 
 本仓库是公司内部基于上游 [infinite-canvas](https://github.com/basketikun/infinite-canvas)（MIT）二次开发的云端 SaaS 分支。Web 端默认进入云端模式；账号、团队、项目、画布与媒体由后端管理，模型调用统一走后端系统网关。
 
