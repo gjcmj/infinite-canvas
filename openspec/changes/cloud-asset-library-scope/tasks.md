@@ -16,8 +16,8 @@
 
 - [x] 3.1 在 `CHANGELOG.md` 的 `Unreleased` 追加一条 `[调整]` 记录；核对 `apps/docs/content/docs/progress/todo.mdx` 与 `pending-test.mdx` 是否需要更新。
 - [x] 3.2 运行 `openspec validate cloud-asset-library-scope --strict`；验证：无 error 与 warning。
-- [ ] 3.3 按实现与用例阶段分别提交 git；验证：提交只包含本 change 涉及文件。
-- [ ] 3.4 填写本文末尾「## 未验证事项」，逐项说明未自动覆盖或未执行的内容与原因；验证：与聊天回报一致。
+- [x] 3.3 按实现与用例阶段分别提交 git；验证：提交只包含本 change 涉及文件。
+- [x] 3.4 填写本文末尾「## 未验证事项」，逐项说明未自动覆盖或未执行的内容与原因；验证：与聊天回报一致。
 
 ## 未验证事项
 
