@@ -10,6 +10,7 @@ type ScriptDirectory = {
     /** 由已启用插件贡献、只读；同时保存给本地服务校验调用。 */
     pluginScripts: CallScript[];
 };
+type ScriptDirectoryChange = Pick<ScriptDirectory, "scripts" | "removedBuiltinIds"> & Partial<Pick<ScriptDirectory, "pluginScripts">>;
 
 type CallScriptStore = ScriptDirectory & {
     save: (script: CallScript) => Promise<void>;
@@ -20,7 +21,7 @@ type CallScriptStore = ScriptDirectory & {
 
 const directoryKey = "infinite-canvas:call_scripts";
 
-export function updateCallScripts(change: (current: ScriptDirectory) => ScriptDirectory): Promise<void> {
+export function updateCallScripts(change: (current: ScriptDirectory) => ScriptDirectoryChange): Promise<void> {
     const saved = callScriptsSaved.catch(() => callScriptsReady).then(async () => {
         const current = useCallScriptStore.getState();
         const next = { pluginScripts: current.pluginScripts, ...change(current) };
