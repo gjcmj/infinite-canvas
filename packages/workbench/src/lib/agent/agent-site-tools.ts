@@ -10,6 +10,7 @@ import { toCanvasAssetInput } from "@workbench/lib/asset-utils";
 import { createImageThumbnail } from "@workbench/lib/image-thumbnail";
 import { blobToDataUrl, readImageBlob } from "@workbench/services/image-storage";
 import { nextCanvasX } from "@infinite-canvas/shared/canvas/tools/tools";
+import type { CanvasNodeMetadata } from "@infinite-canvas/shared/canvas/schema/canvas";
 import type { CanvasAgentSnapshot } from "@workbench/lib/canvas/canvas-agent-ops";
 import { useAssetStore, type Asset } from "@workbench/stores/use-asset-store";
 import { modelOptionLabel, selectableModelsByCapability, useConfigStore } from "@workbench/stores/use-config-store";
@@ -34,7 +35,7 @@ export function isSiteTool(name: string): name is SiteToolName {
 
 type SiteToolInput = Record<string, unknown>;
 type SiteToolContext = { canvasSnapshot?: CanvasAgentSnapshot | null; signal?: AbortSignal };
-type GenerationStatusItem = { id: string; source: "canvas" | "image" | "video"; status: GenerationStatus; kind?: string; taskIds?: string[]; title?: string; updatedAt?: string; successCount?: number; failCount?: number; error?: string };
+type GenerationStatusItem = { id: string; source: "canvas" | "image" | "video" | "audio"; status: GenerationStatus; kind?: string; taskIds?: string[]; title?: string; updatedAt?: string; successCount?: number; failCount?: number; error?: string };
 
 export async function runSiteTool(name: SiteToolName, input: SiteToolInput, context: SiteToolContext = {}): Promise<unknown> {
     switch (name) {
@@ -71,7 +72,7 @@ export async function runSiteTool(name: SiteToolName, input: SiteToolInput, cont
                 if (!image) throw new Error("REFERENCE_IMAGE_MISSING");
                 media = { nodeType: "image", title: image.name, ...fitNodeSize(image.width, image.height), metadata: imageMetadata(image) };
             }
-            let metadata = media.metadata;
+            let metadata: CanvasNodeMetadata = media.metadata;
             if (storage.kind === "cloud" && media.nodeType !== "text" && (metadata.storageKey || metadata.content)) {
                 const storageKey = await ensureCanvasMediaKey({ kind: media.nodeType, storageKey: metadata.storageKey, url: metadata.content }, signal);
                 signal.throwIfAborted();
@@ -113,7 +114,7 @@ export async function runSiteTool(name: SiteToolName, input: SiteToolInput, cont
 /** 把素材转换为画布新增节点的参数。 */
 function assetNode(asset: Asset) {
     const item = toCanvasAssetInput(asset);
-    if (item.kind === "text") return { nodeType: "text" as const, title: item.title, metadata: { content: item.content, status: "success" } };
+    if (item.kind === "text") return { nodeType: "text" as const, title: item.title, metadata: { content: item.content, status: "success" as const } };
     if (item.kind === "image") return { nodeType: "image" as const, title: item.title, ...fitNodeSize(item.width, item.height), metadata: imageMetadata(item) };
     if (item.kind === "video") return { nodeType: "video" as const, title: item.title, ...fitNodeSize(item.width || 640, item.height || 360, 420, 420), metadata: videoMetadata(item) };
     return { nodeType: "audio" as const, title: item.title, metadata: audioMetadata(item) };

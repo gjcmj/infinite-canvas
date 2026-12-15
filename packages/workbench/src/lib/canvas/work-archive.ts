@@ -12,6 +12,7 @@ import { nanoid } from "nanoid";
 import { cloneNodeForCopy } from "./node-copy";
 
 type Prepared = { install: ArchiveInstall; preferences?: ArchivePreferences; activeThreadId?: string | null };
+export type CanvasExportProject = ReadonlySnapshot<Omit<CanvasProject, "pluginDomains">> & Pick<CanvasProject, "pluginDomains">;
 
 export class ArchivePublishError extends Error {
     constructor(done: number, total: number, cause: unknown) {
@@ -19,7 +20,7 @@ export class ArchivePublishError extends Error {
     }
 }
 
-function canvasSnapshot(project: ReadonlySnapshot<CanvasProject>) {
+function canvasSnapshot(project: CanvasExportProject) {
     const { schemaVersion, id, title, createdAt, updatedAt, nodes, connections, pluginDomains, viewport, backgroundMode, showImageInfo } = project as CanvasProject;
     const document: CanvasDocument = { schemaVersion, id, title, createdAt, updatedAt, nodes: nodes.map(cloneNodeForCopy), connections, ...(pluginDomains && { pluginDomains }) };
     const snapshot = mapCanvasResources(document, (resource) => resource.key);
@@ -46,7 +47,7 @@ async function collect(entries: ArchiveEntry[], signal: AbortSignal): Promise<Wo
     return { entries: snapshots, files: reads.map((item) => { if (item.status === "rejected") throw item.reason; return item.value; }) };
 }
 
-async function collectCanvases(projects: readonly ReadonlySnapshot<CanvasProject>[], signal: AbortSignal): Promise<WorkArchive> {
+async function collectCanvases(projects: readonly CanvasExportProject[], signal: AbortSignal): Promise<WorkArchive> {
     signal.throwIfAborted();
     const results = await Promise.allSettled(projects.map(canvasSnapshot).map(async (entry) => {
         const { threads, activeThreadId } = await readProjectChats(entry.document.id);
@@ -56,7 +57,7 @@ async function collectCanvases(projects: readonly ReadonlySnapshot<CanvasProject
     return collect(entries, signal);
 }
 
-export async function exportProjectArchive(projects: readonly ReadonlySnapshot<CanvasProject>[], signal: AbortSignal) {
+export async function exportProjectArchive(projects: readonly CanvasExportProject[], signal: AbortSignal) {
     const zip = await encodeWorkArchive(await collectCanvases(projects, signal));
     signal.throwIfAborted();
     return zip;
@@ -148,7 +149,7 @@ export async function importWorkArchive(file: Blob, author: { owner: string; pac
 }
 
 export async function copyCanvasProject(project: CanvasProject, title: string, signal: AbortSignal) {
-    const items = await publish(async () => prepare(await collectCanvases([project as ReadonlySnapshot<CanvasProject>], signal), "copy", signal, title), signal);
+    const items = await publish(async () => prepare(await collectCanvases([project], signal), "copy", signal, title), signal);
     return items[0].workId;
 }
 

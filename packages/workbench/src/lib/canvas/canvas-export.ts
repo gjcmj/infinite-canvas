@@ -1,16 +1,15 @@
 import { saveAs } from "file-saver";
 import { serializeStorageData } from "@infinite-canvas/shared/storage-data";
 import type { ReadonlyCanvasNode } from "@infinite-canvas/plugin-sdk";
-import type { ReadonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
 
 import { createZip } from "@workbench/lib/zip";
 import { readMediaBlob } from "@workbench/services/file-storage";
 import { readImageBlob } from "@workbench/services/image-storage";
-import { exportProjectArchive } from "./work-archive";
+import { exportProjectArchive, type CanvasExportProject } from "./work-archive";
 import type { CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import type { readNodeResource } from "./node-registry";
 
-export async function exportCanvasProjects(projects: readonly ReadonlySnapshot<CanvasProject>[], fileName = "无限画布", signal = new AbortController().signal) {
+export async function exportCanvasProjects(projects: readonly CanvasExportProject[], fileName = "无限画布", signal = new AbortController().signal) {
     signal.throwIfAborted();
     const zip = await exportProjectArchive(projects, signal);
     signal.throwIfAborted();
