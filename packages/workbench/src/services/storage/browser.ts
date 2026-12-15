@@ -19,7 +19,7 @@ function removeCanvasTasks(key?: string) {
     });
 }
 
-export function createBrowserStorage(): StorageAdapter {
+export function createBrowserStorage(options: { assetLibraryKey?: string } = {}): StorageAdapter {
     const instances = new Map<string, LocalForage>();
     function open(name: string, storeName: string) {
         const id = name + "/" + storeName;
@@ -29,7 +29,16 @@ export function createBrowserStorage(): StorageAdapter {
     const app = (name: string) => open(appDatabase, browserStores[name]);
     const pluginData = (owner: string) => open(pluginDataDatabase, pluginOwnerStore(owner));
     const pluginFiles = (owner: string) => open(pluginFilesDatabase, pluginOwnerStore(owner));
-    const projects = app("projects"), works = app("works"), state = app("state"), preferences = app("preferences");
+    const projects = app("projects"), works = app("works"), preferences = app("preferences");
+    const rawState = app("state");
+    const assetKey = options.assetLibraryKey ?? assetLibraryKey;
+    const state: StorageCollection = assetKey === assetLibraryKey ? rawState : {
+        getItem: <T>(key: string) => rawState.getItem<T>(key === assetLibraryKey ? assetKey : key),
+        setItem: <T>(key: string, value: T) => rawState.setItem<T>(key === assetLibraryKey ? assetKey : key, value),
+        removeItem: (key: string) => rawState.removeItem(key === assetLibraryKey ? assetKey : key),
+        clear: () => rawState.clear(),
+        iterate: <T, R>(iterator: (value: T, key: string, index: number) => R) => rawState.iterate<T, R>((value, key, index) => iterator(value, key === assetKey ? assetLibraryKey : key, index)),
+    };
     const images = app("images"), media = app("media"), chats = app("chats");
 
     async function writeWork(key: string, value: unknown, operation: "create" | "save" | { expected: Parameters<typeof canCompareWorkSync>[1]; updatedAt: string }) {

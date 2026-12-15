@@ -1,6 +1,7 @@
 import type { StorageAdapter } from "@infinite-canvas/shared/storage";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 import { canvasDocumentSchema, type CanvasDocument } from "@infinite-canvas/shared/canvas/schema/canvas";
+import { assetLibraryKey } from "@infinite-canvas/shared/sync-records";
 import { createBrowserStorage } from "../storage/browser";
 import { cloudVideoConnectionFingerprint } from "../channels/cloud";
 import { createCloudMediaCache } from "./media";
@@ -21,7 +22,8 @@ type CloudStorageOptions = {
  * 每次保存都是一次独立上传，调用频率由画布状态层的云端保存策略控制。
  */
 export function createCloudStorage({ projectId, canvasId, document, adoptCanvasId, isOwner }: CloudStorageOptions): StorageAdapter {
-    const base = createBrowserStorage();
+    // 云端资产库是本机元数据，按项目分区保存；本地模式继续使用全局键。
+    const base = createBrowserStorage({ assetLibraryKey: `${assetLibraryKey}:project:${projectId}` });
     let current = document;
     let currentCanvasId = canvasId;
     let adopted = false;
