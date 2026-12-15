@@ -217,7 +217,7 @@
 | `cloud-canvas-surface` | 云端音频节点生成面板与上传/替换入口 | 云端不存在音频节点，判定为防御性 | 不构造非法节点；已知不测 |
 | `cloud-canvas-surface` | 媒体选择器 `accept` 属性未直接断言 | Playwright `filechooser` 可绕过 `accept` | 拒绝逻辑已由导入命令覆盖，属性断言可选 |
 | `cloud-canvas-surface` | 第三方插件面板只读包装仅覆盖原生表单控件 | `fieldset disabled` 对自定义 `div` 点击与 Portal 控件无效 | 已知限制；写操作仍由会话层阻断 |
-| `cloud-canvas-surface` | 类型检查：`workbench` 26 条历史错误；未执行构建 | 改动文件未新增错误（`canvas-session` 4 条、`node-registry` 1 条保持不变） | 发版前统一执行构建 |
+| `cloud-canvas-surface` | 类型检查：`workbench` 26 条历史错误；未执行构建 | 改动文件未新增错误（`canvas-session` 4 条、`node-registry` 1 条保持不变） | **已解决**：独立对话完成类型检查清理，`packages/shared` / `packages/workbench` 均 0 错误、`lint:boundaries` 通过；构建仍按约定发版前由用户执行 |
 | `cloud-model-gateway` | 真实图片生成成功路径 | — | **已验证**（curl 200/38.7s；e2e 27.1s，`storageKey` 写回） |
 | `cloud-model-gateway` | 真实视频生成成功路径 | 曾因云端缺 `canvasVideoConnection` 无法轮询 | **已验证**（修复后 e2e 4.4m，`storageKey` 写回） |
 | `cloud-model-gateway` | 真实文本生成成功路径 | — | **已验证**（curl 200/113s；e2e 43.5s，默认执行） |
@@ -238,4 +238,5 @@
 - **只认本次改动文件**：把输出与 `git diff --name-only` 比对，**本次改动涉及的文件内不得新增类型错误**；其它文件的错误属仓库既有问题（`todo.mdx` 已登记），不修、不混算。
 - **改动文件本身带既有错误时**：不要求本次强行修掉，但必须在回报里列出该文件的既有错误条数，并证明本次改动前后条数没有增加（例如 `canvas-prompt-chip-input.tsx` 等历史文件）。
 - **构建不跑**：`build:web` / `build:cli` 按项目约定由用户发版前执行。
-- **首次执行结果**：`cloud-media-files` 归档时跑出 `services/cloud/context.ts` 缺 `isOwner` 的类型错误（运行时已被 `startCloud` 补齐，仅签名不准），已修复；修复后 cloud 相关文件类型干净，`packages/shared` 为 0 错误，`packages/workbench` 剩 26 条历史错误。
+- **首次执行结果**：`cloud-media-files` 归档时跑出 `services/cloud/context.ts` 缺 `isOwner` 的类型错误（运行时已被 `startCloud` 补齐，仅签名不准），已修复；当时 `packages/shared` 为 0 错误，`packages/workbench` 剩 26 条历史错误。
+- **后续清零**：独立对话完成历史类型错误与 `lint:boundaries` 清理（`4f1a27c` 等提交）；主对话复测 `tsc` shared 0 错误、workbench 0 错误、`lint:boundaries` 通过。
