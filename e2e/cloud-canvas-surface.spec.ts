@@ -142,6 +142,107 @@ test("云端上传音频文件被拒绝且不上传", async ({ page, context }) 
     }
 });
 
+test("云端拖入音频文件被拒绝且不建节点", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = "e2e-surface-drop-audio-" + Date.now();
+    const seed = await seedCanvas(context, canvasId, blankDocument("e2e-surface-拖入音频拒绝"), "e2e-surface-拖入音频拒绝");
+    const uploads: string[] = [];
+    page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/files/upload")) uploads.push(request.url()); });
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        // 构造 DragEvent 直接拖入音频文件，验证画布层的拖入过滤与提示。
+        await page.evaluate(() => {
+            // 画布拖入事件挂在 InfiniteCanvas 的根容器上（relative h-full w-full select-none overflow-hidden）。
+            const target = Array.from(document.querySelectorAll("main section div")).find((element) => ["relative", "h-full", "w-full", "select-none", "overflow-hidden"].every((name) => element.classList.contains(name)));
+            if (!target) throw new Error("找不到画布容器");
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([new Uint8Array([0xff, 0xfb, 0x90, 0x64])], "e2e-surface-drop.mp3", { type: "audio/mpeg" }));
+            target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer, clientX: 640, clientY: 360 }));
+        });
+        await expect(page.getByText("云端画布暂不支持音频，请改用图片或视频。")).toBeVisible({ timeout: 20_000 });
+        await expect(page.locator("[data-node-id]")).toHaveCount(0);
+        expect(uploads, "音频不应发起上传").toHaveLength(0);
+    } finally {
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
+
+test("云端素材面板过滤音频资产并拒绝添加", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = "e2e-surface-assets-audio-" + Date.now();
+    const seed = await seedCanvas(context, canvasId, blankDocument("e2e-surface-素材面板音频"), "e2e-surface-素材面板音频");
+    const uploads: string[] = [];
+    page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/files/upload")) uploads.push(request.url()); });
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        // 云端资产库是本机元数据，按项目分区；直接写入项目 61 的资产库，验证面板过滤与插入拒绝。
+        await page.evaluate(async (key) => {
+            await new Promise<void>((resolve, reject) => {
+                const request = indexedDB.open("infinite-canvas-v1");
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction("app_state", "readwrite");
+                    const now = new Date().toISOString();
+                    const audio = { id: "e2e-audio-asset", title: "e2e-audio-asset", coverUrl: "", createdAt: now, updatedAt: now, kind: "audio", data: { width: 0, height: 0, bytes: 4, mimeType: "audio/mpeg", url: "https://mock-canvas.invalid/e2e-audio-asset.mp3" } };
+                    const text = { id: "e2e-text-asset", title: "e2e-text-asset", coverUrl: "", createdAt: now, updatedAt: now, kind: "text", data: { content: "e2e 文本资产" } };
+                    tx.objectStore("app_state").put(JSON.stringify({ state: { assets: [audio, text], folders: [] }, version: 0 }), key);
+                    tx.oncomplete = () => { db.close(); resolve(); };
+                    tx.onerror = () => reject(tx.error);
+                };
+            });
+        }, "infinite-canvas:asset_store:project:61");
+        await page.reload();
+        await waitForCanvasPage(page);
+        await page.getByRole("button", { name: "展开面板" }).click();
+        await page.getByRole("button", { name: "资产", exact: true }).click();
+        const search = page.locator('aside input[placeholder="搜索资产"]');
+        await search.fill("e2e-audio-asset");
+        await expect(page.getByText("没有找到资产", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await search.fill("e2e-text-asset");
+        await expect(page.getByText("e2e 文本资产", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await search.fill("");
+        const [chooser] = await Promise.all([
+            page.waitForEvent("filechooser"),
+            page.getByRole("button", { name: "添加", exact: true }).click(),
+        ]);
+        await chooser.setFiles({ name: "e2e-surface-asset-audio.mp3", mimeType: "audio/mpeg", buffer: Buffer.from([0xff, 0xfb, 0x90, 0x64]) });
+        await expect(page.getByText("云端画布暂不支持音频，请改用图片或视频。")).toBeVisible({ timeout: 20_000 });
+        await search.fill("e2e-surface-asset-audio");
+        await expect(page.getByText("没有找到资产", { exact: true })).toBeVisible({ timeout: 20_000 });
+        expect(uploads, "音频不应发起上传").toHaveLength(0);
+    } finally {
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
+
+test("云端素材插入命令拒绝音频", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = "e2e-surface-asset-insert-" + Date.now();
+    const seed = await seedCanvas(context, canvasId, documentWithNode(probeNode(), "e2e-surface-素材插入拒绝"), "e2e-surface-素材插入拒绝");
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await seedProbePlugin(page);
+        await page.reload();
+        await waitForCanvasPage(page);
+        const node = page.locator("[data-node-id=probe-node]");
+        await expect(node).toBeVisible({ timeout: 20_000 });
+        await node.click();
+        await expect(page.locator('[data-probe-panel="1"]')).toBeVisible({ timeout: 20_000 });
+        await page.locator('[data-probe-asset-audio="1"]').click();
+        await expect(page.getByText("音频素材被拒绝", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect(page.locator("[data-node-id]")).toHaveCount(1);
+    } finally {
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
+
 test("云端插件不能新增音频节点", async ({ page, context }) => {
     await useCloudLogin(context);
     await useCloudIds(page);

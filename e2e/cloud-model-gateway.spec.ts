@@ -407,3 +407,47 @@ test("真实网关视频生成成功并写回画布", async ({ page, context }) 
         await deleteCanvas(context, canvasId, seed.jsonFileId);
     }
 });
+
+test("生成后余额不自动刷新，重新打开渠道页才更新", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    let healthCalls = 0;
+    let balance = 100;
+    await page.route("**/general/v1/api/models", (route) => route.fulfill({ status: 200, contentType: "application/json", body: mockModels([{ id: "e2e-gateway-text", name: "e2e-text-model", capability: "text" }]) }));
+    await page.route("**/drama_forge/v1/canvas/health*", (route) => {
+        healthCalls += 1;
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { groupId: Number(groupId), groupName: "e2e 测试组", balance } }) });
+    });
+    await page.route("**/general/v1/responses", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "e2e-balance-result" }] }] }) }));
+    const canvasId = "e2e-gateway-balance-" + Date.now();
+    const seed = await seedCanvas(context, canvasId, documentWithGraph([textNode("text-1", 320, 200)]), "e2e-gateway-余额刷新");
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await openChannelTab(page);
+        await expect(page.locator("[data-cloud-balance]")).toContainText("100");
+        await page.keyboard.press("Escape");
+        const callsAfterOpen = healthCalls;
+        await page.locator('[data-node-id="text-1"]').click();
+        const panel = page.locator('[data-node-panel="text-1"]');
+        await expect(panel).toBeVisible({ timeout: 20_000 });
+        await panel.locator('[contenteditable="true"]').click();
+        await page.keyboard.type("e2e-balance-prompt");
+        const response = page.waitForResponse((item) => item.url().includes("/general/v1/responses") && item.request().method() === "POST", { timeout: 30_000 });
+        await panel.getByRole("button", { name: "生成" }).click();
+        expect((await response).status()).toBe(200);
+        await expect(page.locator('[data-node-id="text-1"]').getByText("e2e-balance-result", { exact: false })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("已保存", { exact: true })).toBeVisible({ timeout: 20_000 });
+        expect(healthCalls, "生成后不应自动刷新余额").toBe(callsAfterOpen);
+        balance = 90;
+        await openChannelTab(page);
+        await expect(page.locator("[data-cloud-balance]")).toContainText("90");
+        expect(healthCalls).toBeGreaterThan(callsAfterOpen);
+    } finally {
+        await page.unroute("**/general/v1/api/models");
+        await page.unroute("**/drama_forge/v1/canvas/health*");
+        await page.unroute("**/general/v1/responses");
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});

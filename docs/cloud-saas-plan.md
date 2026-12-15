@@ -214,11 +214,11 @@
 | `cloud-media-files` | 视频/音频首次播放（需完整下载） | e2e 只实测了图片 | 补一条视频播放用例 |
 | `cloud-media-files` | 素材库插入、插件节点附件、Agent 插入、节点复制不重复上传 | 主路径已覆盖，分支未单测 | 各自补最小用例 |
 | `cloud-media-files` | 媒体请求触发的 `40101` 跳转 | 沿用统一出口，保存用例已验证跳转 | 媒体专用用例可选 |
-| `cloud-media-files` | 缓存参与存储统计、删除画布后缓存保留 | 委托既有统计与存储实现 | 视第 4 个 change 的存储视图决策再定 |
+| `cloud-media-files` | 缓存参与存储统计、删除画布后缓存保留 | — | **已验证**：e2e「缓存参与存储统计并在删除画布后保留」——缓存原图写入 `image_files`，`storageInspection.usage()` 的 `images` 分类计入其字节；删除画布后本机缓存保留 |
 | `cloud-media-files` | 后端拒绝（如超大文件）的提示 | 未构造大文件 | 用超过大小上限的文件构造 |
 | `cloud-media-files` | 未执行构建 | 项目约定不跑构建 | 发版前由用户执行 |
-| `cloud-canvas-surface` | 画布素材选择器（`asset-picker-modal`）的音频筛选与插入拒绝 | e2e 只覆盖素材面板与插件命令拦截 | 可补一条选择器用例 |
-| `cloud-canvas-surface` | 拖入音频文件的手势 | e2e 用媒体选择器上传验证拒绝 | 补一条拖入用例（`DataTransfer` 构造） |
+| `cloud-canvas-surface` | 画布素材选择器（`asset-picker-modal`） | 该选择器仅在首页/创作页打开，云端只暴露画布路由，画布页没有打开它的入口，**云端不可达** | **已确认**：云端的素材音频筛选与插入拒绝改由素材面板 + 插入命令覆盖（见下两条） |
+| `cloud-canvas-surface` | 拖入音频文件的手势 | — | **已验证**：e2e「云端拖入音频文件被拒绝且不建节点」（`DragEvent` + `DataTransfer`）；另补「云端素材面板过滤音频资产并拒绝添加」「云端素材插入命令拒绝音频」 |
 | `cloud-canvas-surface` | 云端音频节点生成面板与上传/替换入口 | 云端不存在音频节点，判定为防御性 | 不构造非法节点；已知不测 |
 | `cloud-canvas-surface` | 媒体选择器 `accept` 属性未直接断言 | Playwright `filechooser` 可绕过 `accept` | 拒绝逻辑已由导入命令覆盖，属性断言可选 |
 | `cloud-canvas-surface` | 第三方插件面板只读包装仅覆盖原生表单控件 | `fieldset disabled` 对自定义 `div` 点击与 Portal 控件无效 | 已知限制；写操作仍由会话层阻断 |
@@ -229,7 +229,7 @@
 | `cloud-model-gateway` | 真实扣费与余额变化的准确金额 | 验证了生成成功，未逐笔核对扣费数额 | 可选 |
 | `cloud-model-gateway` | 网关端点自身 401 的登录跳转 | 沿用 `cloud-entry` 项目接口用例 | 可选补测 |
 | `cloud-model-gateway` | 本地模式文本节点保留参考内容 | 云端用例只覆盖隐藏分支 | 补一条本地组用例 |
-| `cloud-model-gateway` | 生成后余额不自动刷新，需重新打开渠道页 | 当前实现的已知表现 | 记为已知行为，不列自动化 |
+| `cloud-model-gateway` | 生成后余额不自动刷新，需重新打开渠道页 | 当前实现的已知表现 | **已验证**：e2e「生成后余额不自动刷新，重新打开渠道页才更新」（mock 网关，生成后 `health` 调用次数不变，重开渠道页后更新） |
 | `cloud-asset-library-scope` | 资产库跨设备、跨账号共享 | 资产库仍是本机元数据，按规划不属于本 change | **已转入 2 期需求开发列表** |
 | `cloud-asset-library-scope` | 跨项目隔离用例的第二个项目用路由拦截构造 `/projects/999999` | 写库约束只允许 `project_id=61`，未动其它真实项目 | 已足够，无需补 |
 | `cloud-asset-library-scope` | 旧版云端全局资产库数据不迁移、不展示 | 项目未上线，按不兼容旧数据约定 | 不做 |

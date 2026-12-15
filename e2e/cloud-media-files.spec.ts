@@ -411,3 +411,57 @@ test("换链无权限时提示且保留节点", async ({ page, context }) => {
         await deleteFile(context, uploaded.id);
     }
 });
+
+async function readCachedImage(page: Page, key: string) {
+    return page.evaluate(async (key) => {
+        return await new Promise<{ size: number; type: string } | null>((resolve, reject) => {
+            const request = indexedDB.open("infinite-canvas-v1");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains("image_files")) { db.close(); resolve(null); return; }
+                const get = db.transaction("image_files", "readonly").objectStore("image_files").get(key);
+                get.onerror = () => reject(get.error);
+                get.onsuccess = () => {
+                    const value = get.result as Blob | undefined;
+                    db.close();
+                    resolve(value instanceof Blob ? { size: value.size, type: value.type } : null);
+                };
+            };
+        });
+    }, key);
+}
+
+test("缓存参与存储统计并在删除画布后保留", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const uploaded = await uploadImage(context, `e2e-media-cache-${Date.now()}.png`);
+    const canvasId = `e2e-media-cache-${Date.now()}`;
+    const node: CanvasNode = { id: "media-cache", type: "image", title: "缓存媒体", position: { x: 100, y: 100 }, width: 640, height: 256, metadata: { storageKey: uploaded.storageKey, content: "" } };
+    const seed = await seedCanvas(context, canvasId, documentWithNode(node, "e2e-media-缓存统计"), "e2e-media-缓存统计");
+    const inspectionRuntime = fileURLToPath(new URL("../packages/workbench/src/services/storage-inspection/runtime.ts", import.meta.url));
+    let canvasDeleted = false;
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await expect(page.locator("[data-node-id] img").first()).toBeVisible({ timeout: 30_000 });
+        await expect.poll(async () => (await readCachedImage(page, uploaded.storageKey!))?.size ?? 0, { timeout: 20_000, intervals: [500] }).toBeGreaterThan(0);
+        const cached = await readCachedImage(page, uploaded.storageKey!);
+        expect(cached?.type).toBe("image/png");
+        // 直接调用浏览器存储统计适配器，确认缓存计入「图片文件」分类。
+        const usage = await page.evaluate(async (runtimePath) => {
+            const module = await import("/@fs" + runtimePath) as { storageInspection?: { usage(): Promise<{ scope: string; categories: { id: string; bytes: number }[] }> } };
+            return module.storageInspection ? module.storageInspection.usage() : null;
+        }, inspectionRuntime);
+        expect(usage, "应能读取浏览器存储统计").not.toBeNull();
+        const images = usage!.categories.find((category) => category.id === "images");
+        expect(images?.bytes ?? 0, "缓存应计入图片文件存储占用").toBeGreaterThanOrEqual(cached!.size);
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+        canvasDeleted = true;
+        const retained = await readCachedImage(page, uploaded.storageKey!);
+        expect(retained?.size, "删除画布不应清理本机缓存").toBe(cached!.size);
+    } finally {
+        if (!canvasDeleted) await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+        await deleteFile(context, uploaded.id);
+    }
+});
