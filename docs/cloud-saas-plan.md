@@ -165,15 +165,12 @@
 
 ## 八、待决事项
 
-### 画布 JSON 旧文件清理（待决）
+### 画布 JSON 旧文件清理（已解决·后端固定 key 覆盖写）
 
-- **现象（已实测）**：画布记录按 `project_id + canvas_id` 更新同一条（`id`、`owner` 不变，接口文档 4.1「存在则更新」指的是这一层）；但每次 `POST /canvases` 的 `file` 会**新建一个 JSON 文件**并把记录的 `jsonFileId` 指向它。实测同一 `canvas_id` 连存两次：`jsonFileId` 9374 → 9375，旧文件仍可 `GET /files/9374` 返回 200。旧 JSON 成为孤儿，`generate_store/` 不随 TTL 清理，堆积是永久的。
-- **当前处理**：第 2 个 change 只通过降低保存频率控制增速，不做清理，也不引入 `DELETE /files` 依赖。
-- **可选路径**：
-  1. 后端改为固定对象键覆盖写（如 `canvas/{canvas_id}.json`）—— 从根上不产生孤儿文件，需后端确认可行性
-  2. 前端在保存成功后删除旧的 `jsonFileId` —— 需处理「仅上传者本人可删」「被引用时 `40048`」与多窗口误删
-  3. 不处理 —— 对象存储与文件记录线性增长
-- **推荐**：先观察真实增速，同时向后端确认路径 1；**未确认前不写进任何 spec**。
+- **原问题（已实测）**：画布记录按 `project_id + canvas_id` 更新同一条（`id`、`owner` 不变）；但旧实现每次 `POST /canvases` 的 `file` 会**新建一个 JSON 文件**并把 `jsonFileId` 指向它（同一 `canvas_id` 连存两次：`jsonFileId` 9374 → 9375，旧文件仍可 GET 200），旧 JSON 成为孤儿且不随 TTL 清理。
+- **后端已改（2026-12-15）**：对象键固定为 `LLM/generate_store/canvas/<project_id>/<canvas_id>.json`，覆盖写同一个对象；同一画布恒定 1 个 COS 对象 + 1 条 `ai_files` 记录，`jsonFileId` 不再变化；内容未变时按 md5+大小跳过上传；老画布沿用已有 `storage_path`、不迁移；不保留历史版本；并发保存最后写入者生效。
+- **复测（主对话实测）**：同一 `canvas_id`（`e2e-keycheck-1797320053`）连续保存两次不同内容 → 记录 `id` 不变、`jsonFileId` 均为 **9381**、对象键两次相同、取回内容为第二次内容；测试数据已清理。前端无需改动（仍传 `canvas.json`，读仍走 `jsonUrl`）。
+- **注意**：按后端策略「不保留历史版本」，覆盖后旧内容不可恢复；如需回到上一版需另行设计版本表。
 
 ### 云端媒体孤儿文件（已确认·后端定期清理）
 
@@ -208,7 +205,7 @@
 
 | change | 未验证项 | 原因 | 处置 |
 | --- | --- | --- | --- |
-| `cloud-canvas-store` | 旧 JSON 文件清理未做：用例只能删列表可见的最新文件与已知中间文件，更早的孤儿文件无法从列表发现 | 画布记录复用 `canvas_id`，但每次保存会新建 JSON 文件（实测 `jsonFileId` 9374→9375，旧文件仍可 GET 200）；列表不返回历史文件 | 已登记第八节待决；推荐后端固定 key 覆盖写 |
+| `cloud-canvas-store` | 旧 JSON 文件清理未做：用例只能删列表可见的最新文件与已知中间文件，更早的孤儿文件无法从列表发现 | 原因为每次保存新建 JSON 文件（实测 `jsonFileId` 9374→9375，旧文件仍可 GET 200） | **已解决**：后端改为固定 key 覆盖写（`canvas/<project_id>/<canvas_id>.json`），实测 `jsonFileId` 不变 |
 | `cloud-canvas-store` | 浏览器原生 `beforeunload` 离开提示未自动化 | 原生弹窗难以稳定断言 | 保留人工确认；后续可用 dialog 事件补测 |
 | `cloud-canvas-store` | 第三方插件面板未裁剪只读 UI | 会话层已阻断写入，界面裁剪留给第 4 个 change | 已补入第 4 个 change 的处置清单 |
 | `cloud-canvas-store` | 媒体上传未接入 | 当时由第 3 个 change 承接 | **已由 `cloud-media-files` 覆盖** |

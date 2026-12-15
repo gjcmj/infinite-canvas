@@ -207,7 +207,8 @@ test("已有画布保存更新同一条记录", async ({ page, context }) => {
         await waitSaveResponse(page, () => createTextNode(page, 1));
         const first = await canvasItem(context, canvasId);
         expect(first?.id, "保存后应仍指向同一条远端记录").toBe(seed.id);
-        expect(first?.jsonFileId).not.toBe(seed.jsonFileId);
+        // 后端已改为固定对象键覆盖写：同一画布复用同一条 JSON 记录。
+        expect(first?.jsonFileId, "保存应复用同一份 JSON 文件").toBe(seed.jsonFileId);
         const longTitle = "x".repeat(300);
         await renameCanvas(page, longTitle, "x".repeat(255));
         const item = await canvasItem(context, canvasId);
