@@ -465,3 +465,179 @@ test("缓存参与存储统计并在删除画布后保留", async ({ page, conte
         await deleteFile(context, uploaded.id);
     }
 });
+
+test("换链地址过期后重新申请地址", async ({ page, context }) => {
+    test.setTimeout(60_000);
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const fileName = `e2e-media-ttl-${Date.now()}.png`;
+    const uploaded = await uploadImage(context, fileName);
+    const canvasId = `e2e-media-ttl-${Date.now()}`;
+    const node: CanvasNode = { id: "media-ttl", type: "image", title: "换链过期", position: { x: 100, y: 100 }, width: 640, height: 256, metadata: { storageKey: uploaded.storageKey, content: "" } };
+    const seed = await seedCanvas(context, canvasId, documentWithNode(node, "e2e-media-换链过期"), "e2e-media-换链过期");
+    const signBodies: string[] = [];
+    await page.route("**/drama_forge/v1/files/urls*", async (route) => {
+        signBodies.push(route.request().postData() ?? "");
+        const response = await route.fetch();
+        const payload = (await response.json()) as { data?: { expiresInSeconds?: number } };
+        if (payload.data) payload.data.expiresInSeconds = 31;
+        await route.fulfill({ response, body: JSON.stringify(payload) });
+    });
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await expect(page.locator("[data-node-id] img").first()).toBeVisible({ timeout: 30_000 });
+        expect(signBodies, "首次读取应换链一次").toHaveLength(1);
+        // 有效期为 31 秒，客户端提前 30 秒视为过期：等 1 秒多点后再读取就必须重新换链。
+        await page.waitForTimeout(2500);
+        await page.evaluate(async (key) => await new Promise<void>((resolve, reject) => {
+            const request = indexedDB.open("infinite-canvas-v1");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const db = request.result;
+                const tx = db.transaction(["image_files"], "readwrite");
+                tx.objectStore("image_files").delete(key);
+                tx.oncomplete = () => { db.close(); resolve(); };
+                tx.onerror = () => reject(tx.error);
+            };
+        }), uploaded.storageKey);
+        // 选中图片节点后点击“查看大图”，触发 icon 预览读取（会重新申请过期地址）。
+        await page.locator('[data-node-id="media-ttl"]').click();
+        await page.getByRole("button", { name: "查看图片详情" }).click();
+        const dialog = page.getByRole("dialog", { name: "图片详情" });
+        await expect(dialog).toBeVisible({ timeout: 20_000 });
+        await expect(dialog.locator("img")).toBeVisible({ timeout: 20_000 });
+        await expect.poll(() => signBodies.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+    } finally {
+        await page.unroute("**/drama_forge/v1/files/urls*");
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+        await deleteFile(context, uploaded.id);
+    }
+});
+
+test("下载返回 403 时重新换链一次", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const fileName = `e2e-media-403-${Date.now()}.png`;
+    const uploaded = await uploadImage(context, fileName);
+    const canvasId = `e2e-media-403-${Date.now()}`;
+    const node: CanvasNode = { id: "media-403", type: "image", title: "403 重签", position: { x: 100, y: 100 }, width: 640, height: 256, metadata: { storageKey: uploaded.storageKey, content: "" } };
+    const seed = await seedCanvas(context, canvasId, documentWithNode(node, "e2e-media-403重签"), "e2e-media-403重签");
+    const signBodies: string[] = [];
+    const downloadCounts: number[] = [];
+    await page.route("**/drama_forge/v1/files/urls*", (route) => { signBodies.push(route.request().postData() ?? ""); return route.continue(); });
+    await page.route((url) => url.hostname.endsWith("cos.ap-beijing.myqcloud.com") && url.pathname.includes(fileName), (route) => {
+        downloadCounts.push(1);
+        if (downloadCounts.length === 1) return route.fulfill({ status: 403, body: "" });
+        return route.fulfill({ status: 200, contentType: "image/png", body: imageBytes });
+    });
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await expect(page.locator("[data-node-id] img").first()).toBeVisible({ timeout: 30_000 });
+        expect(signBodies.length, "403 后应重新换链一次").toBeGreaterThanOrEqual(2);
+        expect(downloadCounts.length, "403 后应再下载一次").toBeGreaterThanOrEqual(2);
+    } finally {
+        await page.unroute("**/drama_forge/v1/files/urls*");
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+        await deleteFile(context, uploaded.id);
+    }
+});
+
+test("批量换链请求每批不超过 100 个对象键", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = `e2e-media-chunk-${Date.now()}`;
+    const keys = Array.from({ length: 101 }, (_, index) => `LLM/generate_store/e2e-chunk/${Date.now()}-${index}.png`);
+    const nodes = keys.map((storageKey, index) => ({ id: `chunk-${index}`, type: "image", title: "批量换链", position: { x: 20 + (index % 10) * 70, y: 20 + Math.floor(index / 10) * 60 }, width: 40, height: 40, metadata: { storageKey, content: "" } }));
+    const now = new Date().toISOString();
+    const seed = await seedCanvas(context, canvasId, { schemaVersion: 1, id: String(projectId), title: "e2e-media-批量换链", nodes, connections: [], createdAt: now, updatedAt: now }, "e2e-media-批量换链");
+    const bodies: string[][] = [];
+    await page.route("**/drama_forge/v1/files/urls*", (route) => {
+        const payload = JSON.parse(route.request().postData() ?? "{}") as { storagePaths?: string[] };
+        const storagePaths = payload.storagePaths ?? [];
+        bodies.push(storagePaths);
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, message: "success", data: { expiresInSeconds: 10800, results: storagePaths.map((storagePath) => ({ storagePath, error: "e2e-chunk" })) } }) });
+    });
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await expect.poll(() => new Set(bodies.flat()).size, { timeout: 60_000, intervals: [500] }).toBe(101);
+        expect(Math.max(...bodies.map((paths) => paths.length)), "单批不应超过 100 个对象键").toBeLessThanOrEqual(100);
+        expect(bodies.length, "应合并为多批请求而不是逐个申请").toBeGreaterThanOrEqual(2);
+    } finally {
+        await page.unroute("**/drama_forge/v1/files/urls*");
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+    }
+});
+
+test("复制粘贴节点不重复上传媒体", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const uploaded = await uploadImage(context, `e2e-media-copy-${Date.now()}.png`);
+    const canvasId = `e2e-media-copy-${Date.now()}`;
+    const node: CanvasNode = { id: "media-copy", type: "image", title: "可复制媒体", position: { x: 120, y: 120 }, width: 240, height: 160, metadata: { storageKey: uploaded.storageKey, content: "" } };
+    const seed = await seedCanvas(context, canvasId, documentWithNode(node, "e2e-media-复制"), "e2e-media-复制");
+    const uploads: string[] = [];
+    page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/files/upload")) uploads.push(request.url()); });
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await expect(page.locator("[data-node-id] img").first()).toBeVisible({ timeout: 30_000 });
+        await page.locator('[data-node-id="media-copy"]').click();
+        await page.keyboard.press("Control+c");
+        await page.keyboard.press("Control+v");
+        await expect(page.locator("[data-node-id]")).toHaveCount(2, { timeout: 20_000 });
+        await expect.poll(async () => {
+            const item = await canvasItem(context, canvasId);
+            if (!item?.jsonUrl) return 0;
+            return ((await canvasDocument(context, item.jsonUrl)).nodes ?? []).length;
+        }, { timeout: 20_000, intervals: [500] }).toBe(2);
+        expect(uploads, "复制节点不应重新上传媒体").toHaveLength(0);
+        const document = await canvasDocument(context, (await canvasItem(context, canvasId))!.jsonUrl!);
+        const keys = (document.nodes ?? []).map((entry) => entry.metadata?.storageKey ?? "");
+        expect(keys).toEqual([uploaded.storageKey, uploaded.storageKey]);
+    } finally {
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+        await deleteFile(context, uploaded.id);
+    }
+});
+
+test("上传被后端拒绝时提示且不建节点", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = `e2e-media-reject-${Date.now()}`;
+    const seed = await seedCanvas(context, canvasId, blankDocument("e2e-media-拒绝"), "e2e-media-拒绝");
+    await page.route("**/drama_forge/v1/files/upload*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 40006, message: "文件过大", data: null }) }));
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        const [chooser] = await Promise.all([
+            page.waitForEvent("filechooser"),
+            page.locator('[data-canvas-action="builtin:upload"]').click(),
+        ]);
+        await chooser.setFiles({ name: `e2e-media-reject-${Date.now()}.png`, mimeType: "image/png", buffer: imageBytes });
+        await expect(page.getByText("媒体文件未被云端接受，请检查文件大小后重试。")).toBeVisible({ timeout: 20_000 });
+        await expect(page.locator("[data-node-id]")).toHaveCount(0);
+    } finally {
+        await page.unroute("**/drama_forge/v1/files/upload*");
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+    }
+});
+
+test("媒体请求未登录时跳转登录页", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    const canvasId = `e2e-media-unauth-${Date.now()}`;
+    const node: CanvasNode = { id: "media-unauth", type: "image", title: "未登录媒体", position: { x: 100, y: 100 }, width: 320, height: 200, metadata: { storageKey: `LLM/generate_store/e2e-unauth/${Date.now()}.png`, content: "" } };
+    const seed = await seedCanvas(context, canvasId, documentWithNode(node, "e2e-media-未登录媒体"), "e2e-media-未登录媒体");
+    await page.route("**/drama_forge/v1/files/urls*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 40101, message: "账号未登录", data: null }) }));
+    await page.route("https://ucgc.le.com/", (route) => route.fulfill({ status: 200, body: "login" }));
+    try {
+        await page.goto(canvasPath(canvasId));
+        // 媒体换链 40101 会在画布页加载过程中直接跳转登录页，不能先等画布标题。
+        await page.waitForURL(/^https:\/\/ucgc\.le\.com\/?$/, { timeout: 20_000 });
+    } finally {
+        await deleteCanvas(context, canvasId, [seed.jsonFileId]);
+    }
+});

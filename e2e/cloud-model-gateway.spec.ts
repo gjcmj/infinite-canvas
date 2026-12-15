@@ -451,3 +451,33 @@ test("生成后余额不自动刷新，重新打开渠道页才更新", async ({
         await deleteCanvas(context, canvasId, seed.jsonFileId);
     }
 });
+
+test("网关请求 401 时跳转登录页", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await useCloudLogin(context);
+    await useCloudIds(page);
+    await page.route("**/general/v1/api/models", (route) => route.fulfill({ status: 200, contentType: "application/json", body: mockModels([{ id: "e2e-gateway-text", name: "e2e-text-model", capability: "text" }]) }));
+    await page.route("**/general/v1/responses", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { message: "账号未登录", code: "invalid_api_key" } }) }));
+    // 跳转登录页会触发页面隐藏立即保存；禁止页面保存，避免清理后又被迟到的保存重建画布。
+    await page.route("**/drama_forge/v1/canvases*", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
+    await page.route("https://ucgc.le.com/", (route) => route.fulfill({ status: 200, body: "login" }));
+    const canvasId = "e2e-gateway-unauth-" + Date.now();
+    // 预置提示词而不在页面输入：避免修改文档触发自动保存，跳转时不会因页面隐藏保存而重建画布。
+    const seed = await seedCanvas(context, canvasId, documentWithGraph([{ ...textNode("text-1", 320, 200), metadata: { prompt: "e2e-gateway-unauth", content: "", status: "idle" } }]), "e2e-gateway-未登录");
+    try {
+        await page.goto(canvasPath(canvasId));
+        await waitForCanvasPage(page);
+        await page.locator('[data-node-id="text-1"]').click();
+        const panel = page.locator('[data-node-panel="text-1"]');
+        await expect(panel).toBeVisible({ timeout: 20_000 });
+        await panel.getByRole("button", { name: "生成" }).click();
+        await page.waitForURL(/^https:\/\/ucgc\.le\.com\/?$/, { timeout: 20_000 });
+    } finally {
+        await page.unroute("**/general/v1/api/models");
+        await page.unroute("**/general/v1/responses");
+        // 保留保存拦截等一小段时间，确保跳转时触发的延迟保存被拦下，再清理画布。
+        await page.waitForTimeout(1000);
+        await page.unroute("**/drama_forge/v1/canvases*");
+        await deleteCanvas(context, canvasId, seed.jsonFileId);
+    }
+});
