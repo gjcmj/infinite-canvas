@@ -34,7 +34,7 @@ function definitionFor(entry: RegisteredContribution<CanvasNodeDefinition>): Can
         if (!context) throw new PluginError("PLUGIN_INACTIVE");
         return runPluginCallback(context, `${entry.point}/${entry.id}`, callback, () => {
             const result = action();
-            if (result && typeof (result as Promise<unknown>).then === "function") return Promise.resolve(result).then((value) => { entry.assertActive(); return value; }) as T;
+            if (result && typeof (result as unknown as Promise<unknown>).then === "function") return Promise.resolve(result).then((value) => { entry.assertActive(); return value; }) as T;
             entry.assertActive();
             return result;
         });
@@ -154,4 +154,3 @@ export function getNodeSpec(type: string) {
     if (!def) return FALLBACK_SPEC;
     return { width: def.defaultSize.width, height: def.defaultSize.height, title: def.title, metadata: def.defaultMetadata };
 }
-
