@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="http://legitlab.letv.cn/ucai/canvas/-/raw/dev/docs/logo.png" width="96" alt="infinite-canvas logo">
+  <img src="docs/logo.png" width="96" alt="infinite-canvas logo">
 </p>
 
 <h1 align="center">无限画布 · 云端 SaaS 版</h1>
