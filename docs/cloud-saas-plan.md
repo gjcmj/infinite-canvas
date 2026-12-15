@@ -29,7 +29,7 @@
 | 3 | `cloud-media-files` | 已归档 | 媒体上传与对象键、按需换链、本地缓存 |
 | 4 | `cloud-canvas-surface` | 已归档 | 画布内与配置面板裁剪、音频节点不可用、只读插件面板 |
 | 5 | `cloud-model-gateway` | 已归档 | 网关渠道、模型清单、余额、三类生成真实通过 |
-| 6 | `cloud-asset-library-scope` | 待开始 | 资产库按项目分组 |
+| 6 | `cloud-asset-library-scope` | 已归档 | 资产库按项目分组 |
 
 ### 1. `cloud-auth-identity`（已归档）
 
@@ -82,8 +82,9 @@
   2. 「内置聊天……浏览器本地模式直连模型」→ 补齐云端不提供内置聊天与 Agent 入口（第 4 个 change 已隐藏），该条只适用于本地模式。
   3. 「画布聊天记录……Web 使用浏览器 localforage」→ 限定为本地模式；云端不产生聊天记录，localforage 在云端只作为媒体等本地缓存。
 
-### 6. `cloud-asset-library-scope`
+### 6. `cloud-asset-library-scope`（已归档）
 
+- 归档：`openspec/changes/archive/2026-12-15-cloud-asset-library-scope`（主 specs 新增 3 条 requirement）
 - 范围：资产库作用域按 `project_id` 分组，使同一项目下的多个画布共享同一份资产
 - 不包含：跨项目共享、资产库的云端同步策略
 - 依赖：无新增后端接口
@@ -235,6 +236,12 @@
 | `cloud-model-gateway` | 网关端点自身 401 的登录跳转 | 沿用 `cloud-entry` 项目接口用例 | 可选补测 |
 | `cloud-model-gateway` | 本地模式文本节点保留参考内容 | 云端用例只覆盖隐藏分支 | 补一条本地组用例 |
 | `cloud-model-gateway` | 生成后余额不自动刷新，需重新打开渠道页 | 当前实现的已知表现 | 记为已知行为，不列自动化 |
+| `cloud-asset-library-scope` | 资产库跨设备、跨账号共享 | 资产库仍是本机元数据，按规划不属于本 change | 后续待决 |
+| `cloud-asset-library-scope` | 跨项目隔离用例的第二个项目用路由拦截构造 `/projects/999999` | 写库约束只允许 `project_id=61`，未动其它真实项目 | 已足够，无需补 |
+| `cloud-asset-library-scope` | 旧版云端全局资产库数据不迁移、不展示 | 项目未上线，按不兼容旧数据约定 | 不做 |
+| `cloud-asset-library-scope` | 同项目共享仅验证同一浏览器会话 | 资产库本机元数据，未做云端同步 | 已知行为 |
+| `cloud-asset-library-scope` | 未执行构建 | 项目约定不跑构建 | 发版前由用户执行 |
+| 跨 change（e2e 卫生） | 失败提示用例自动保存可能晚于画布清理，导致画布被重建 | 并发运行时偶发（本次复测中实际出现 1 次，已清理残留并修复） | 已修复：清理前等待「已保存」 |
 
 ### 类型检查处理规则
 
