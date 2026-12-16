@@ -30,6 +30,7 @@
 | 4 | `cloud-canvas-surface` | 已归档 | 画布内与配置面板裁剪、音频节点不可用、只读插件面板 |
 | 5 | `cloud-model-gateway` | 已归档 | 网关渠道、模型清单、余额、三类生成真实通过 |
 | 6 | `cloud-asset-library-scope` | 已归档 | 资产库按项目分组 |
+| 7 | `cloud-entry-context-403` | 已归档 | 入口上下文键改为 `group_id`/`project_id`，缺少上下文显示 403 无权限 |
 
 ### 1. `cloud-auth-identity`（已归档）
 
@@ -88,6 +89,13 @@
 - 范围：资产库作用域按 `project_id` 分组，使同一项目下的多个画布共享同一份资产
 - 不包含：跨项目共享、资产库的云端同步策略
 - 依赖：无新增后端接口
+
+### 7. `cloud-entry-context-403`（已归档·一期后修复）
+
+- 归档：`openspec/changes/archive/2026-12-16-cloud-entry-context-403`（主 specs 修改 `cloud-entry` 1 条 requirement）
+- 范围：入口上下文键改为 `group_id`、`project_id`，不兼容旧键；缺少任一键时入口错误页显示 403/无权限，不跳转登录页、不加载画布
+- 验证：e2e 覆盖新键正常进入、带 `sso_tk` 缺上下文显示 403、旧键不生效；主对话独立复跑 `pnpm test:e2e` 为 56 passed + 1 skipped，写库测试残留 0
+- 未验证：服务器 HTTP 403 状态码未实现（按用户确认只做前端入口错误页）
 
 ## 三、验收口径
 
