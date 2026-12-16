@@ -24,8 +24,8 @@ async function useCloudLogin(context: BrowserContext) {
 async function withContext(page: Page, canvasId?: string) {
     await page.addInitScript(
         ([groupId, projectId]) => {
-            localStorage.setItem("groupId", groupId);
-            localStorage.setItem("projectId", projectId);
+            localStorage.setItem("group_id", groupId);
+            localStorage.setItem("project_id", projectId);
         },
         [groupId, projectId],
     );

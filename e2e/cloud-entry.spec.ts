@@ -1,18 +1,32 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const groupId = "3";
 const projectId = "61";
+const token = process.env.CLOUD_SSO_TK;
 
 /** 前置页面写入的上下文。 */
 async function withContext(page: Page, search = "") {
     await page.addInitScript(
         ([groupId, projectId]) => {
-            localStorage.setItem("groupId", groupId);
-            localStorage.setItem("projectId", projectId);
+            localStorage.setItem("group_id", groupId);
+            localStorage.setItem("project_id", projectId);
         },
         [groupId, projectId],
     );
     return `/canvas${search}`;
+}
+
+async function useSsoCookie(context: BrowserContext) {
+    // 入口用例只需 Cookie 存在，缺上下文时不会发出云端请求，因此不依赖真实登录态。
+    await context.addCookies([{ name: "sso_tk", value: token ?? "e2e-sso-tk", domain: "ucgc.le.com", path: "/", secure: true, sameSite: "Lax" }]);
+}
+
+function trackCloudRequests(page: Page) {
+    const requests: string[] = [];
+    page.on("request", (request) => {
+        if (request.url().includes("/drama_forge/") || request.url().includes("/general/")) requests.push(`${request.method()} ${request.url()}`);
+    });
+    return requests;
 }
 
 async function mockProjects(page: Page, body: unknown, status = 200) {
@@ -25,10 +39,9 @@ async function mockCanvases(page: Page, list: unknown[]) {
     );
 }
 
-test("真实登录态进入画布", async ({ page, context }) => {
-    const token = process.env.CLOUD_SSO_TK;
+test("使用 group_id/project_id 正常进入画布", async ({ page, context }) => {
     test.skip(!token, "未设置 CLOUD_SSO_TK，跳过真实联调");
-    await context.addCookies([{ name: "sso_tk", value: token!, domain: "ucgc.le.com", path: "/", secure: true, sameSite: "Lax" }]);
+    await useSsoCookie(context);
     await withContext(page);
     await page.goto("/canvas");
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -36,9 +49,33 @@ test("真实登录态进入画布", async ({ page, context }) => {
     await expect(page.getByRole("navigation", { name: "主导航" })).toHaveCount(0);
 });
 
-test("缺少团队或项目信息时给出提示", async ({ page }) => {
+test("sso_tk 存在但缺少团队或项目时显示 403 无权限且不跳转登录页", async ({ page, context }) => {
+    await useSsoCookie(context);
+    expect((await context.cookies("https://ucgc.le.com")).some((cookie) => cookie.name === "sso_tk" && cookie.value)).toBeTruthy();
+    const requests = trackCloudRequests(page);
     await page.goto("/canvas");
-    await expect(page.getByRole("alert")).toHaveText(/缺少团队或项目信息/);
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("403");
+    await expect(alert).toContainText("无权限");
+    await expect(alert).toContainText("缺少团队或项目信息");
+    await expect(page).toHaveURL("https://ucgc.le.com/canvas");
+    await expect(page.getByTitle(/双击修改画布名称|他人画布，仅可查看/)).toHaveCount(0);
+    expect(requests, "缺少上下文时不应发起云端请求").toEqual([]);
+});
+
+test("旧键 groupId/projectId 不再生效", async ({ page, context }) => {
+    await useSsoCookie(context);
+    await page.addInitScript(() => {
+        localStorage.setItem("groupId", "3");
+        localStorage.setItem("projectId", "61");
+    });
+    const requests = trackCloudRequests(page);
+    await page.goto("/canvas");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("403");
+    await expect(alert).toContainText("无权限");
+    await expect(page).toHaveURL("https://ucgc.le.com/canvas");
+    expect(requests, "旧键不应被当作云端上下文").toEqual([]);
 });
 
 test("未登录时跳转登录页", async ({ page }) => {

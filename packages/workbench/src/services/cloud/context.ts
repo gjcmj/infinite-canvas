@@ -10,7 +10,7 @@ export class CloudEntryError extends Error {
 }
 
 /** 前置页面写入的团队与项目键。 */
-export const cloudContextKeys = { groupId: "groupId", projectId: "projectId" } as const;
+export const cloudContextKeys = { groupId: "group_id", projectId: "project_id" } as const;
 const maxCanvasIdLength = 64;
 
 function positiveInteger(value: string | null) {

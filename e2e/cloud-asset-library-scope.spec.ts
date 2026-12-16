@@ -29,16 +29,16 @@ async function useCloudLogin(context: BrowserContext) {
 
 async function useCloudIds(page: Page) {
     await page.addInitScript(([groupId, projectId]) => {
-        localStorage.setItem("groupId", groupId);
-        localStorage.setItem("projectId", projectId);
+        localStorage.setItem("group_id", groupId);
+        localStorage.setItem("project_id", projectId);
     }, [groupId, projectId]);
 }
 
-/** 允许测试中途改写 projectId 后再刷新；已有键时不覆盖。 */
+/** 允许测试中途改写 project_id 后再刷新；已有键时不覆盖。 */
 async function useCloudIdsIfMissing(page: Page) {
     await page.addInitScript(([groupId, projectId]) => {
-        if (!localStorage.getItem("groupId")) localStorage.setItem("groupId", groupId);
-        if (!localStorage.getItem("projectId")) localStorage.setItem("projectId", projectId);
+        if (!localStorage.getItem("group_id")) localStorage.setItem("group_id", groupId);
+        if (!localStorage.getItem("project_id")) localStorage.setItem("project_id", projectId);
     }, [groupId, projectId]);
 }
 
@@ -209,7 +209,7 @@ test("不同项目资产库互不可见", async ({ page, context }) => {
         await openAssetsTab(page);
         await expect(page.getByRole("button", { name: /默认素材/ })).toContainText("1 项", { timeout: 15_000 });
 
-        await page.evaluate((projectId) => localStorage.setItem("projectId", projectId), otherProjectId);
+        await page.evaluate((projectId) => localStorage.setItem("project_id", projectId), otherProjectId);
         const writes: string[] = [];
         page.on("request", (request) => {
             if (request.method() !== "GET" && request.method() !== "HEAD" && request.url().includes("/drama_forge/v1/")) writes.push(`${request.method()} ${request.url()}`);

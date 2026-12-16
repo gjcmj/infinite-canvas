@@ -4,7 +4,7 @@ const cloudMode = import.meta.env.VITE_RUNTIME_MODE !== "local";
 
 function failureText(error: unknown) {
     const problem = typeof error === "object" && error !== null && "problem" in error ? (error as { problem?: string }).problem : undefined;
-    if (problem === "MISSING_CONTEXT") return "缺少团队或项目信息，请从项目入口进入画布。";
+    if (problem === "MISSING_CONTEXT") return "403 无权限：缺少团队或项目信息，请从项目入口进入画布。";
     if (problem === "INVALID_CANVAS_ID") return "画布标识无效，请从项目入口重新进入。";
     if (problem === "PROJECT_NOT_CANVAS") return "当前项目不是无限画布项目，无法打开画布。";
     if (problem === "CANVAS_NOT_FOUND") return "画布不存在或已被删除。";
