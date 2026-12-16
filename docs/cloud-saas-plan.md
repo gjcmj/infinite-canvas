@@ -95,7 +95,7 @@
 - 归档：`openspec/changes/archive/2026-12-16-cloud-entry-context-403`（主 specs 修改 `cloud-entry` 1 条 requirement）
 - 范围：入口上下文键改为 `group_id`、`project_id`，不兼容旧键；缺少任一键时入口错误页显示 403/无权限，不跳转登录页、不加载画布
 - 验证：e2e 覆盖新键正常进入、带 `sso_tk` 缺上下文显示 403、旧键不生效；主对话独立复跑 `pnpm test:e2e` 为 56 passed + 1 skipped，写库测试残留 0
-- 未验证：服务器 HTTP 403 状态码未实现（按用户确认只做前端入口错误页）
+- 说明：403 仅为前端入口错误页提示（用户已确认不要求服务器 HTTP 403 状态码）
 
 ## 三、验收口径
 
