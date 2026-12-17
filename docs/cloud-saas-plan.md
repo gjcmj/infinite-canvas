@@ -120,6 +120,8 @@
 | 未登录形态 | 后端同时存在「真实 HTTP 401」与「HTTP 200 + 业务码 40101」两种表达，前端必须都处理 |
 | 登录入口 | `https://ucgc.le.com` |
 
+新建画布从入口生成 id、首次保存提交 `canvas_id` 到写回地址栏的完整流程见 [cloud-new-canvas-flow.md](cloud-new-canvas-flow.md)。
+
 ## 五、文档分工
 
 | 文档 | 承载内容 |
