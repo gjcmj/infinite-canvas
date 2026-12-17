@@ -73,6 +73,7 @@ https://ucgc.le.com/canvas/61
 
 - 新画布 id 由前端 `nanoid()` 生成，不是后端创建后返回。
 - 首次保存之前新画布 id 只在内存中：不在 localStorage、不在 URL；首次保存前刷新会重新生成新的 id（按设计不保留未保存的新画布，也不创建远端记录）。
+- 新建画布首次保存前右上角显示「未保存」，首次保存成功后变为「已保存」并写回 `canvasId`。
 - localStorage 只有 `group_id`、`project_id`，没有画布 id。
 - URL 查询参数名是 `canvasId`（驼峰）；提交给后端的表单字段名是 `canvas_id`（下划线）；画布列表接口与保存接口返回的字段是 `canvasId`（驼峰）。
 - URL 路径里的 `:id` 是 `projectId`，不是 `canvasId`。

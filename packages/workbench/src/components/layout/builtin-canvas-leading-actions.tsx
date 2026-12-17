@@ -143,6 +143,6 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
         >
             {project.title || "未命名画布"}
         </button>}
-        {readOnly ? <span role="status" className="shrink-0 text-xs opacity-60">仅可查看</span> : saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{{ saved: "已保存", pending: "待保存", saving: "保存中", error: "未保存" }[saveStatus]}</span> : null}
+        {readOnly ? <span role="status" className="shrink-0 text-xs opacity-60">仅可查看</span> : saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{{ saved: "已保存", unsaved: "未保存", pending: "待保存", saving: "保存中", error: "未保存" }[saveStatus]}</span> : null}
     </div>;
 }

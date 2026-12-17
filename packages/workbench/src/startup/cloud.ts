@@ -23,7 +23,7 @@ export async function startCloud() {
     const session = readCloudSession(location.search);
     await assertCanvasProject(session);
     const { canvasId, document, isOwner } = await loadCloudCanvas(session);
-    setCloudSession({ ...session, canvasId, isOwner });
+    setCloudSession({ ...session, canvasId, isOwner, persisted: session.canvasId !== null });
     initializeStorage(createCloudStorage({ projectId: session.projectId, canvasId, document, adoptCanvasId: session.canvasId === null, isOwner }));
     initializeStorageInspection(createBrowserStorageInspection());
     initializeWorkspaceConfig(createBrowserWorkspaceConfig());

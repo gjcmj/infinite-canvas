@@ -179,6 +179,8 @@ test("新建画布保存后刷新仍回到同一画布", async ({ page, context 
     try {
         await page.goto(await withContext(page));
         await waitForCanvasPage(page);
+        await expect(page.getByText("未保存", { exact: true })).toBeVisible();
+        expect(new URL(page.url()).searchParams.has("canvasId"), "首次保存前不应写回 canvasId").toBe(false);
         await waitSaveResponse(page, () => createTextNode(page, 1));
         canvasId = new URL(page.url()).searchParams.get("canvasId") ?? "";
         expect(canvasId.startsWith("e2e-"), `新建画布未生成 e2e- 前缀：${canvasId}`).toBeTruthy();

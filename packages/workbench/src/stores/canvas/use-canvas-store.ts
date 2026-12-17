@@ -7,6 +7,7 @@ import { PluginError } from "@infinite-canvas/shared/plugins";
 import { readonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
 import type { CanvasChangeSource } from "@infinite-canvas/plugin-sdk";
 import { storage } from "@workbench/services/storage/runtime";
+import { getCloudSession } from "@workbench/services/cloud/session";
 import { cloneNodeForCopy } from "@workbench/lib/canvas/node-copy";
 import type { CanvasBackgroundMode } from "@workbench/lib/canvas-theme";
 import type { ViewportTransform } from "@workbench/types/canvas";
@@ -17,8 +18,8 @@ export type CanvasProject = CanvasDocument & {
     viewport: ViewportTransform;
 };
 export type CanvasDeletedProject = { id: string; deletedAt: string };
-type SaveStatus = "saved" | "pending" | "saving" | "error";
-export type CanvasSavePolicy = { delay: number; maxWait?: number };
+type SaveStatus = "saved" | "unsaved" | "pending" | "saving" | "error";
+export type CanvasSavePolicy = { delay: number; maxWait?: number; initialStatus?: (id: string) => SaveStatus | undefined };
 export type CanvasSaveCommit = { sessionId: string; revision: number; source: CanvasChangeSource };
 export type CanvasSaveReceipt = { projectId: string; revision: number; snapshot: CanvasDocument | null; commit?: CanvasSaveCommit } & ({ status: "saved" } | { status: "failed"; code: StorageError["code"] });
 export type CanvasStore = {
@@ -382,7 +383,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                     visible.push(result.value);
                     loadedIds.add(id);
                     if (deletedIds.has(id)) projectDeletions[id] = "error";
-                    saveStatus[id] = deletedIds.has(id) ? "error" : "saved";
+                    saveStatus[id] = deletedIds.has(id) ? "error" : savePolicy.initialStatus?.(id) ?? "saved";
                 });
                 for (const project of state.projects) if (!keep(project.id) && !loadedIds.has(project.id)) saved.set(project.id, "null");
                 for (const document of documents) if (loadedIds.has(document.id)) saved.set(document.id, JSON.stringify(document));
@@ -560,4 +561,11 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
     return store;
 }
 
-export const useCanvasStore = createCanvasStore(storage.projects, storage.preferences, storage.kind === "cloud" ? { delay: 2000, maxWait: 15000 } : undefined);
+export const useCanvasStore = createCanvasStore(storage.projects, storage.preferences, storage.kind === "cloud" ? {
+    delay: 2000,
+    maxWait: 15000,
+    initialStatus: (id) => {
+        const session = getCloudSession();
+        return session && !session.persisted && id === String(session.projectId) ? "unsaved" : undefined;
+    },
+} : undefined);

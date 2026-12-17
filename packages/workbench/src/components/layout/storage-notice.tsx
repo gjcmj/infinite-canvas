@@ -29,7 +29,7 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
         const beforeUnload = (event: BeforeUnloadEvent) => {
             const savingSettings = channelWrites.saving || workspaceConfigWrites.saving;
             if (savingSettings) void flushSettings();
-            if (savingSettings || Object.keys(useCanvasStore.getState().projectDeletions).length || Object.values(useCanvasStore.getState().saveStatus).some((status) => status !== "saved")) {
+            if (savingSettings || Object.keys(useCanvasStore.getState().projectDeletions).length || Object.values(useCanvasStore.getState().saveStatus).some((status) => status !== "saved" && status !== "unsaved")) {
                 event.preventDefault();
                 event.returnValue = "";
             }
