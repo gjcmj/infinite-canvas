@@ -69,11 +69,25 @@ https://ucgc.le.com/canvas/61
 
 之后刷新或打开该地址会带 `canvasId`，进入“打开已有画布”流程。
 
+## 4. 嵌入项目管理工作台
+
+公司项目管理工作台（如 `/canvas-project/62/canvasList`）的「新建画布」会跳到 `/infinite-canvas`，该路由用同源 iframe 加载画布应用 `/canvas`。因此浏览器外层地址栏显示的是 `https://ucgc.le.com/infinite-canvas`，不是画布应用自己的地址。
+
+首次保存成功后，画布应用除更新 iframe 自身的地址外，还会把 `canvasId` 写入同源外层页面地址栏的查询参数（保持外层路径和其它参数不变）：
+
+```text
+https://ucgc.le.com/infinite-canvas
+→ https://ucgc.le.com/infinite-canvas?canvasId=<生成的 id>
+```
+
+项目管理工作台的 iframe 读取外层 `canvasId` 并传给画布应用，因此刷新外层地址会重新打开同一画布。跨域嵌入时无法访问外层地址，只更新 iframe 自身地址。
+
 ## 关键点
 
 - 新画布 id 由前端 `nanoid()` 生成，不是后端创建后返回。
 - 首次保存之前新画布 id 只在内存中：不在 localStorage、不在 URL；首次保存前刷新会重新生成新的 id（按设计不保留未保存的新画布，也不创建远端记录）。
 - 新建画布首次保存前右上角显示「未保存」，首次保存成功后变为「已保存」并写回 `canvasId`。
+- 经项目管理工作台进入时画布运行在同源 iframe 中；保存成功后浏览器外层地址栏也会写入 `canvasId`，用于刷新外层页面回到同一画布。
 - localStorage 只有 `group_id`、`project_id`，没有画布 id。
 - URL 查询参数名是 `canvasId`（驼峰）；提交给后端的表单字段名是 `canvas_id`（下划线）；画布列表接口与保存接口返回的字段是 `canvasId`（驼峰）。
 - URL 路径里的 `:id` 是 `projectId`，不是 `canvasId`。

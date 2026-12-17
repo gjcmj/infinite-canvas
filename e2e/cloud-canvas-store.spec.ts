@@ -198,6 +198,52 @@ test("新建画布保存后刷新仍回到同一画布", async ({ page, context 
     }
 });
 
+test("嵌入项目管理工作台时首次保存同步外层地址栏", async ({ page, context }) => {
+    await useCloudLogin(context);
+    await withContext(page);
+    await useE2eIds(page, String(Date.now()));
+    await page.route("**/e2e-host*", (route) => route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: '<!doctype html><html><body style="margin:0"><iframe id="canvas-frame" src="/canvas" style="width:100%;height:100vh;border:0"></iframe><script>const canvasId=new URLSearchParams(location.search).get("canvasId");if(canvasId)document.getElementById("canvas-frame").src="/canvas?canvasId="+encodeURIComponent(canvasId);</script></body></html>',
+    }));
+    let canvasId = "";
+    let fileIds: (number | undefined)[] = [];
+    try {
+        await page.goto("https://ucgc.le.com/e2e-host?mode=new");
+        const canvas = page.frameLocator("#canvas-frame");
+        await expect(canvas.getByTitle(/双击修改画布名称|他人画布，仅可查看/)).toBeVisible({ timeout: 20_000 });
+        await expect(canvas.getByText("未保存", { exact: true })).toBeVisible();
+        expect(new URL(page.url()).searchParams.has("canvasId"), "首次保存前外层地址栏不应写回 canvasId").toBe(false);
+        const response = page.waitForResponse(
+            (request) => request.request().method() === "POST" && request.url().includes("/drama_forge/v1/canvases"),
+            { timeout: 20_000 },
+        );
+        await canvas.locator('[data-canvas-action="create:text"]').click();
+        const saved = await response;
+        expect(saved.ok()).toBeTruthy();
+        const body = (await saved.json()) as CloudEnvelope<CanvasItem>;
+        expect(body.code, body.message).toBe(0);
+        canvasId = body.data.canvasId ?? "";
+        expect(canvasId.startsWith("e2e-"), `新建画布未生成 e2e- 前缀：${canvasId}`).toBeTruthy();
+        await expect(canvas.getByText("已保存", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect.poll(() => new URL(page.url()).searchParams.get("canvasId")).toBe(canvasId);
+        expect(new URL(page.url()).pathname).toBe("/e2e-host");
+        expect(new URL(page.url()).searchParams.get("mode")).toBe("new");
+        const frame = page.frames().find((item) => item !== page.mainFrame() && item.url().includes("/canvas"));
+        expect(frame, "应存在画布 iframe").toBeTruthy();
+        expect(new URL(frame!.url()).searchParams.get("canvasId")).toBe(canvasId);
+        const item = await canvasItem(context, canvasId);
+        expect(item, `项目 61 中找不到新建画布 ${canvasId}`).not.toBeNull();
+        fileIds = [item?.jsonFileId];
+        await page.reload();
+        await expect(canvas.locator("[data-node-id]")).toHaveCount(1, { timeout: 20_000 });
+        expect(new URL(page.url()).searchParams.get("canvasId")).toBe(canvasId);
+    } finally {
+        if (canvasId) await deleteCanvas(context, canvasId, fileIds);
+    }
+});
+
 test("已有画布保存更新同一条记录", async ({ page, context }) => {
     await useCloudLogin(context);
     const canvasId = `e2e-save-${Date.now()}`;

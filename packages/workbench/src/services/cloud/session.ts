@@ -26,13 +26,22 @@ export function isCloudCanvasReadOnly() {
     return current !== null && !current.isOwner;
 }
 
-/** 首次保存成功后接住生成的画布标识，并把地址栏补成可直接刷新回同一画布。 */
+function replaceCanvasId(target: Window, canvasId: string) {
+    const url = new URL(target.location.href);
+    if (url.searchParams.get("canvasId") === canvasId) return;
+    url.searchParams.set("canvasId", canvasId);
+    target.history.replaceState(target.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+/** 首次保存成功后接住生成的画布标识，并补进画布及同源外层页面的地址栏，刷新可直接回到同一画布。 */
 export function adoptCloudCanvasId(canvasId: string) {
     if (!current) return;
-    const url = new URL(location.href);
-    if (url.searchParams.get("canvasId") !== canvasId) {
-        url.searchParams.set("canvasId", canvasId);
-        history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    replaceCanvasId(window, canvasId);
+    try {
+        const top = window.top;
+        if (top && top !== window && top.location.origin === location.origin) replaceCanvasId(top, canvasId);
+    } catch {
+        // 跨域嵌入时无法访问外层地址，只更新画布自身地址。
     }
     current = { ...current, canvasId, persisted: true };
 }
