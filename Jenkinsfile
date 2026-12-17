@@ -29,7 +29,7 @@ node {
                 sh "docker login -u ${username} -p ${password} https://${HARBOR_HOST}"
             }
 
-            sh "docker run --rm -v ${WORKSPACE}:/home/node/infinite-canvas -w /home/node/infinite-canvas -u root ${NODE_IMAGE} bash -c 'npm i -g pnpm@12.6.0 && pnpm i --frozen-lockfile --ignore-scripts && VITE_RUNTIME_MODE=cloud pnpm build:web'"
+            sh "docker run --rm -v ${WORKSPACE}:/home/node/infinite-canvas -w /home/node/infinite-canvas -u root ${NODE_IMAGE} bash -c 'npm i -g pnpm@12.6.0 && pnpm i --frozen-lockfile --ignore-scripts && VITE_RUNTIME_MODE=cloud VITE_BASE=/canvas/ pnpm build:web'"
         }
         echo "<<<<<build end<<<<<"
     }

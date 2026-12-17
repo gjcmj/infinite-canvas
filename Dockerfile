@@ -9,4 +9,4 @@ RUN chown node:node /home/node/infinite-canvas
 USER node
 COPY --chown=node:node . .
 RUN pnpm install --frozen-lockfile --ignore-scripts \
-    && VITE_RUNTIME_MODE=cloud pnpm build:web
+    && VITE_RUNTIME_MODE=cloud VITE_BASE=/canvas/ pnpm build:web

@@ -53,7 +53,7 @@ pnpm test:e2e
 
 ## 构建与部署
 
-- Web 构建：`pnpm --filter @infinite-canvas/web build`，产物在 `apps/web/dist`。
+- Web 构建：`VITE_BASE=/canvas/ pnpm --filter @infinite-canvas/web build`，产物在 `apps/web/dist`，静态资源前缀为 `/canvas/`（部署在 `https://ucgc.le.com/canvas`）。
 - 公司构建：见 [Jenkinsfile](Jenkinsfile)，使用 `reg-sre.lecloud.com/usercenter/node-cn:24` 执行 pnpm 安装与 Web 构建，产物发布到 `/letv/mount/drama-forge/canvas-fe`（保留部署目录已有的 `static/`）。
 - [Dockerfile](Dockerfile) 只定义 `node-cn:24` 构建阶段，不包含运行用镜像。
 

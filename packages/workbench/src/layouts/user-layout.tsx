@@ -16,6 +16,7 @@ import { StorageNotice } from "@workbench/components/layout/storage-notice";
 import { UserStatusActions } from "@workbench/components/layout/user-status-actions";
 import { PluginBoundary } from "@workbench/components/plugins/plugin-contributions";
 import { NavigationCatalogContext, NavigationContext } from "@workbench/constant/navigation-tools";
+import { publicAsset } from "@workbench/lib/public-asset";
 import { getPluginContributions } from "@workbench/lib/plugins/runtime";
 import { createLayoutViewScope, getSelectedLayout } from "@workbench/lib/plugins/layout";
 import { resolveNavigation } from "@workbench/lib/plugins/navigation";
@@ -24,7 +25,7 @@ import { usePluginStore } from "@workbench/stores/use-plugin-store";
 import { usePluginViewScope } from "@workbench/hooks/use-plugin-view-scope";
 
 const brand = <Link to="/" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-medium tracking-tight">
-    <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />无限画布
+    <span className="size-5 bg-current" style={{ mask: `url(${publicAsset("logo.svg")}) center / contain no-repeat` }} />无限画布
 </Link>;
 
 type NavigationEntry = Omit<PluginLayoutProps["items"][number], "label"> & {
