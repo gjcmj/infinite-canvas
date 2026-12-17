@@ -1,6 +1,5 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@infinite-canvas/workbench/styles/app.css";
 import { RouterProvider } from "react-router-dom";
 
 import { AppProviders } from "@infinite-canvas/workbench/components/layout/app-providers";

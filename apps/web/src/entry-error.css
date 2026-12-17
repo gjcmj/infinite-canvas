@@ -1,0 +1,115 @@
+.entry-error {
+    position: relative;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: clamp(48px, 11vh, 112px) 16px 40px;
+}
+
+.entry-error::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(70% 55% at 50% 0%, light-dark(rgb(0 0 0 / 3.5%), rgb(255 255 255 / 7%)), transparent 70%);
+}
+
+.entry-error-card {
+    position: relative;
+    width: min(420px, 100%);
+    padding: 28px 28px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    background: var(--workbench-elevated-panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 10%), 0 4px 14px rgb(0 0 0 / 6%);
+}
+
+.dark .entry-error-card {
+    box-shadow: 0 28px 70px rgb(0 0 0 / 55%), 0 4px 16px rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+
+.entry-error-icon {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 18px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--muted);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+}
+
+.entry-error-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.entry-error-copy {
+    margin-bottom: 24px;
+}
+
+.entry-error-title {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+}
+
+.entry-error-description {
+    max-width: 300px;
+    margin: 8px auto 0;
+    color: var(--muted-foreground);
+    font-size: 13.5px;
+    line-height: 1.65;
+}
+
+.entry-error-action {
+    width: 100%;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.entry-error-action:hover {
+    background: var(--workbench-button-hover);
+}
+
+.entry-error-action:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.entry-error-action svg {
+    width: 15px;
+    height: 15px;
+}
+
+@media (max-width: 480px) {
+    .entry-error {
+        padding-top: 56px;
+    }
+
+    .entry-error-card {
+        padding: 24px 20px 20px;
+        border-radius: 14px;
+    }
+}

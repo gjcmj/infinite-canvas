@@ -49,18 +49,22 @@ test("使用 group_id/project_id 正常进入画布", async ({ page, context }) 
     await expect(page.getByRole("navigation", { name: "主导航" })).toHaveCount(0);
 });
 
-test("sso_tk 存在但缺少团队或项目时显示 403 无权限且不跳转登录页", async ({ page, context }) => {
+test("sso_tk 存在但缺少团队或项目时显示无权限提示且不跳转登录页", async ({ page, context }) => {
     await useSsoCookie(context);
     expect((await context.cookies("https://ucgc.le.com")).some((cookie) => cookie.name === "sso_tk" && cookie.value)).toBeTruthy();
     const requests = trackCloudRequests(page);
     await page.goto("/canvas");
     const alert = page.getByRole("alert");
-    await expect(alert).toContainText("403");
-    await expect(alert).toContainText("无权限");
-    await expect(alert).toContainText("缺少团队或项目信息");
+    await expect(alert).toHaveText("无权限访问画布");
+    await expect(alert).not.toContainText("403");
+    await expect(alert).not.toContainText("缺少团队或项目信息");
     await expect(page).toHaveURL("https://ucgc.le.com/canvas");
     await expect(page.getByTitle(/双击修改画布名称|他人画布，仅可查看/)).toHaveCount(0);
     expect(requests, "缺少上下文时不应发起云端请求").toEqual([]);
+
+    await page.route("https://ucgc.le.com/", (route) => route.fulfill({ status: 200, body: "home" }));
+    await page.getByRole("button", { name: "返回" }).click();
+    await page.waitForURL(/^https:\/\/ucgc\.le\.com\/?$/);
 });
 
 test("旧键 groupId/projectId 不再生效", async ({ page, context }) => {
@@ -72,8 +76,8 @@ test("旧键 groupId/projectId 不再生效", async ({ page, context }) => {
     const requests = trackCloudRequests(page);
     await page.goto("/canvas");
     const alert = page.getByRole("alert");
-    await expect(alert).toContainText("403");
-    await expect(alert).toContainText("无权限");
+    await expect(alert).toHaveText("无权限访问画布");
+    await expect(alert).not.toContainText("403");
     await expect(page).toHaveURL("https://ucgc.le.com/canvas");
     expect(requests, "旧键不应被当作云端上下文").toEqual([]);
 });
