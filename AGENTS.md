@@ -121,4 +121,5 @@
 - 画布聊天记录仅本地模式产生：按项目和会话通过 StorageAdapter 保存，Web 使用浏览器 localforage，本地服务模式使用工作区目录；云端模式不提供内置聊天，因此不产生聊天记录，其 localforage 只用于媒体等本地缓存。工具调用固定绑定发起网页与项目，切换项目或手动停止时中断当前对话，不能改投其他画布。外部 MCP 断开不影响内置聊天。
 - 开发插件每次构建与重新加载都要使用最新构建产物，客户端代码、名称说明、介绍和图标同步更新，禁止混用新代码与旧文件。
 - 本地启动或浏览器验收时不要关闭用户已经打开的浏览器窗口或标签页；需要自动化验证时使用独立测试页面，避免打断用户当前页面和对话状态。
-- Bug 修复也按独立对话 + OpenSpec change 交棒：新建 `fix-<slug>` change（不改变对外契约时在 `.openspec.yaml` 设 `skip_specs: true`）；把验证结果、未验证事项、commit/分支/推送状态、生产影响和主对话待办写进 `tasks.md` 末尾，不能只写在聊天里。修复对话只推 `company/dev`，合并 `main`、打 tag 与发布由主对话在核验后执行。流程见 `docs/bugfix-workflow.md`。
+- Git 推送约定：`dev` 分支每次推送同时推公司库（`company/dev`）和 GitHub 远端（`origin/dev`）；合并 `main`、打 tag 与生产发布必须先得到用户明确同意，由主对话执行。
+- Bug 修复也按独立对话 + OpenSpec change 交棒：新建 `fix-<slug>` change（不改变对外契约时在 `.openspec.yaml` 设 `skip_specs: true`）；把验证结果、未验证事项、commit/分支/推送状态、生产影响和主对话待办写进 `tasks.md` 末尾，不能只写在聊天里。修复对话只推 `dev`（同时推 `company/dev` 与 `origin/dev`），合并 `main`、打 tag 与发布必须等用户明确同意后由主对话执行。流程见 `docs/bugfix-workflow.md`。

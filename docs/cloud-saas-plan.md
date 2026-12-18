@@ -157,7 +157,7 @@
 - **决策落盘**：对话里确定的范围、接口取舍与风险必须写进该 change 的 `proposal.md` / `spec.md` / `design.md`，不得只留在聊天记录，否则下一个对话无法复用。
 - **delta 规范**：**新增** capability 的 delta 以 `## Purpose` 开头（50 字符以上）；修改**已有** capability 时不要写 `## Purpose`，它会被忽略并产生归档 warning，直接写 `## ADDED Requirements` / `## MODIFIED Requirements`。
 - **归档归属**：由主对话执行 `openspec archive`（合并 delta 进主 specs 并移入 `changes/archive`），归档后把本文状态改为「已归档」。
-- **一期后 bug 修复**：同样走独立对话和 OpenSpec change（`fix-<slug>`；不改变对外契约时在 `.openspec.yaml` 设 `skip_specs: true`）。修复对话必须把验证结果、未验证事项、commit/推送状态和主对话待办写进 `tasks.md` 末尾；只写在聊天里不算交棒。修复对话只推 `dev`，`main` 合并、发版与 tag 由主对话核验后执行。详细流程见 [bugfix-workflow.md](bugfix-workflow.md)。
+- **一期后 bug 修复**：同样走独立对话和 OpenSpec change（`fix-<slug>`；不改变对外契约时在 `.openspec.yaml` 设 `skip_specs: true`）。修复对话必须把验证结果、未验证事项、commit/推送状态和主对话待办写进 `tasks.md` 末尾；只写在聊天里不算交棒。修复对话把 `dev` 同时推到 `company/dev` 与 `origin/dev`；`main` 合并、发版与 tag 必须等用户明确同意后由主对话核验并执行。详细流程见 [bugfix-workflow.md](bugfix-workflow.md)。
 
 ## 七、写操作约束（云端阶段）
 

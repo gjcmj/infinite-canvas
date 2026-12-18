@@ -41,7 +41,7 @@
    - 主对话待办：verify / archive / 合并 main / 打 tag / 登记 plan
    ```
 
-5. 提交所有相关文件（包含该 change 目录），推送到 `company/dev`。**不要在修复对话里合并 `main`、打 tag 或改生产发布状态**，这些由主对话核验后统一做。
+5. 提交所有相关文件（包含该 change 目录），把 `dev` 推送到 `company/dev` 和 `origin/dev`。**不要在修复对话里合并 `main`、打 tag 或改生产发布状态**，这些必须等用户明确同意后由主对话核验并统一做。
 
 ## 3. 交棒
 
