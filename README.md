@@ -62,6 +62,7 @@ pnpm test:e2e
 - 云端 SaaS 规划、change 边界与未验证台账：[docs/cloud-saas-plan.md](docs/cloud-saas-plan.md)
 - 对外行为契约：`openspec/specs/`（`cloud-entry`、`cloud-canvas-store`、`cloud-media-files`、`cloud-canvas-surface`、`cloud-model-gateway`、`cloud-asset-library-scope`）
 - 各阶段历史记录：`openspec/changes/archive/`
+- Bug 修复对话流程与交接模板：[docs/bugfix-workflow.md](docs/bugfix-workflow.md)
 - 上游通用文档保留在 `apps/docs/`（内容以本地版为主；与云端行为的差异以本 README 和 `docs/cloud-saas-plan.md` 为准）
 
 ## 开源协议
